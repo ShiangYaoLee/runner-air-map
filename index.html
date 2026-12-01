@@ -1,0 +1,2259 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跑前空品地圖</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+  :root{
+    /* light UI, one accent (fluorescent magenta, kept clear of the AQI greens / reds / purples), black for selected states */
+    --paper:#f5f6f8; --white:#ffffff; --mist:#f1f2f4; --line:#e6e7eb; --ink:#121316; --ink-2:#4b4d55; --ink-3:#8b8d96;
+    --accent:#ff2e93; --accent-soft:#ffe4f1; --accent-ink:#c2187a; --missing:#bdbdbd;
+    --r-card:16px; --r-panel:22px;
+    --shadow:0 1px 2px rgba(16,18,24,.05),0 6px 18px rgba(16,18,24,.07);
+    --shadow-lg:0 2px 6px rgba(16,18,24,.05),0 16px 40px rgba(16,18,24,.10);
+    --num:"Manrope","Noto Sans TC",system-ui,sans-serif;
+    --lw:300px; --rw:344px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:"Manrope","Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  button,input,select{font-family:inherit}
+  .num{font-variant-numeric:tabular-nums;font-family:var(--num)}
+  .note{font-size:12px;color:var(--ink-3);line-height:1.6}
+  .warn{color:var(--accent-ink);font-weight:500}
+  a{color:var(--accent)}
+
+  /* ---------- intro (narrative): motion-blur hero drawn in CSS (no photos), data overlay, then light data sections ---------- */
+  #intro{background:var(--paper)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.06em;color:var(--ink)}
+  .brand i{width:26px;height:26px;border-radius:8px;background:var(--accent);display:inline-block}
+  .heroX{position:relative;min-height:100vh;min-height:100svh;color:#fff;overflow:hidden;display:flex;flex-direction:column;background:#11171b;isolation:isolate}
+  .heroBg{position:absolute;inset:0;overflow:hidden;z-index:-1}
+  .heroBg i{position:absolute;display:block}
+  .heroBg .st{left:-25%;width:150%;border-radius:50%;transform:rotate(-7deg)}
+  .heroBg .s1{top:2%;height:34%;background:linear-gradient(90deg,transparent 5%,#2d434c 30%,#6d8992 52%,#33474f 75%,transparent);filter:blur(46px);opacity:.9}
+  .heroBg .s2{top:36%;height:16%;background:linear-gradient(90deg,transparent 18%,#ff2e93 46%,#ff8cc4 54%,transparent 78%);filter:blur(58px);opacity:.42}
+  .heroBg .s3{top:52%;height:34%;background:linear-gradient(90deg,transparent,#1f2d33 22%,#4d6871 58%,#22333a 82%,transparent);filter:blur(52px);opacity:.95}
+  .heroBg .s4{top:70%;height:14%;background:linear-gradient(90deg,transparent 30%,#36c3d1 60%,transparent 85%);filter:blur(60px);opacity:.22}
+  .heroBg .lines{inset:0;background:repeating-linear-gradient(173deg,rgba(255,255,255,.045) 0 2px,transparent 2px 11px);filter:blur(1.6px)}
+  .heroBg .leak{inset:-30% 45% 35% -25%;background:radial-gradient(closest-side,rgba(255,255,255,.2),transparent);filter:blur(10px)}
+  .heroBg .vig{inset:0;background:radial-gradient(ellipse at 40% 45%,transparent 45%,rgba(0,0,0,.55))}
+  .heroBg .grain{inset:-50%;opacity:.28;mix-blend-mode:overlay;background-size:180px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+  .introNav{display:flex;justify-content:space-between;align-items:center;height:76px;padding:0 40px;max-width:1280px;width:100%;margin:0 auto}
+  .introNav .brand{color:#fff}
+  .navR{display:flex;align-items:center;gap:22px;font-size:13px}
+  .navR a{color:rgba(255,255,255,.8);text-decoration:none} .navR a:hover{color:#fff}
+  .navCta{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
+  .navCta:hover{background:#fff;color:var(--ink)}
+  .heroGrid{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:center;max-width:1280px;width:100%;margin:0 auto;padding:8px 40px 24px}
+  .kicker{font-size:12px;letter-spacing:.24em;color:var(--accent);font-weight:800}
+  .heroCopy h1{font-size:clamp(40px,5vw,70px);line-height:1.14;letter-spacing:.02em;font-weight:800;margin:16px 0 20px}
+  .heroCopy p{font-size:15.5px;line-height:1.85;color:rgba(255,255,255,.78);margin:0 0 28px;max-width:31em}
+  .cta{display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--ink);border:none;border-radius:999px;padding:15px 28px;font-size:15px;font-weight:800;cursor:pointer;letter-spacing:.04em}
+  .cta:hover{background:var(--accent);color:#fff}
+  .feats{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:10px;font-size:13px;color:rgba(255,255,255,.82)}
+  .feats li{display:flex;align-items:center;gap:10px}
+  .feats li::before{content:"";width:18px;height:18px;border-radius:6px;flex:none;border:1.5px solid rgba(255,255,255,.5);
+    background:radial-gradient(circle,var(--accent) 0 3px,transparent 3.5px)}
+  .heroRoute{margin:0;position:relative}
+  .heroRoute svg{width:100%;height:auto;display:block;overflow:visible}
+  .routeStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:6px}
+  .ov .k{font-size:11px;font-weight:700;letter-spacing:.14em;color:rgba(255,255,255,.66);text-transform:uppercase}
+  .ov .v{font-family:var(--num);font-size:30px;font-weight:800;line-height:1.15;margin-top:4px;font-variant-numeric:tabular-nums}
+  .ov .v sup{font-size:12px;font-weight:700;margin-left:3px;top:-1.1em;letter-spacing:.06em}
+  .ov .d{font-size:11.5px;color:rgba(255,255,255,.6);margin-top:2px}
+  .cap{font-size:11px;color:rgba(255,255,255,.5);margin-top:10px}
+  .heroStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;max-width:1280px;width:100%;margin:0 auto;padding:22px 40px 0;border-top:1px solid rgba(255,255,255,.16)}
+  .heroStats .ov .v{font-size:38px}
+  .heroMeta{display:flex;gap:28px;align-items:center;max-width:1280px;width:100%;margin:0 auto;padding:18px 40px 90px;font-size:11px;letter-spacing:.16em;color:rgba(255,255,255,.55);text-transform:uppercase}
+  .heroMeta a{margin-left:auto;color:#fff;text-decoration:none;letter-spacing:.08em}
+
+  /* "today" advice card, floating over the bottom of the hero (Nike-style UV card) */
+  .adviceWrap{max-width:1280px;margin:-64px auto 0;padding:0 40px;position:relative;z-index:2}
+  .advice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:22px;align-items:center;background:var(--white);border-radius:24px;padding:22px 26px;box-shadow:var(--shadow-lg)}
+  .advice .badge{width:72px;height:72px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--num)}
+  .advice .badge b{font-size:28px;font-weight:800;line-height:1} .advice .badge span{font-size:10.5px;font-weight:700;letter-spacing:.1em;margin-top:3px}
+  .advice h3{margin:0 0 4px;font-size:18px;font-weight:800}
+  .advice p{margin:0;font-size:14px;line-height:1.7;color:var(--ink-2)}
+  .advice p b{color:var(--ink)}
+  .advice .note{margin-top:4px}
+  .advice button{background:var(--ink);color:#fff;border:none;border-radius:999px;padding:13px 22px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .advice button:hover{background:var(--accent)}
+
+  /* data sections 01–04: one left edge for headings, numbers, chart and notes */
+  #story{max-width:1280px;margin:0 auto;padding:16px 40px 40px}
+  .sec{padding:88px 0 0}
+  .secHead{display:grid;grid-template-columns:120px minmax(0,1fr);gap:24px;margin-bottom:28px}
+  .secNo{font-family:var(--num);font-size:15px;font-weight:800;color:var(--accent);padding-top:10px;letter-spacing:.04em}
+  .secHead h2{font-size:clamp(26px,3vw,38px);font-weight:800;letter-spacing:.02em;margin:0 0 12px;line-height:1.25}
+  .secHead p{margin:0;color:var(--ink-2);line-height:1.85;font-size:15px;max-width:44em}
+  .indent{margin-left:144px}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--ink)}
+  .stat{padding:20px 24px 6px 0}
+  .stat + .stat{padding-left:24px;border-left:1px solid var(--line)}
+  .stat > b{display:block;font-family:var(--num);font-size:44px;font-weight:800;line-height:1.1;margin-bottom:10px;font-variant-numeric:tabular-nums}
+  .stat > b small{font-size:13px;color:var(--ink-3);font-weight:700;margin-left:4px;letter-spacing:.04em}
+  .stat span b{font-weight:700;color:var(--ink)}
+  .stat span{font-size:13.5px;color:var(--ink-2);line-height:1.75}
+  .stat .src{display:block;font-size:11.5px;color:var(--ink-3);margin-top:10px}
+  .finding > b{color:var(--accent)}
+  .chartFig{margin:40px 0 0;background:var(--white);border-radius:20px;padding:20px 24px 14px;box-shadow:var(--shadow)}
+  .chartFig figcaption{font-size:12.5px;color:var(--ink-2);font-weight:600;margin-bottom:6px}
+  .chartFig svg{width:100%;height:auto;display:block}
+  #heroChart{cursor:crosshair;touch-action:pan-y;outline:none}
+  #heroChart:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:8px}
+  #heroChart .ncLine{stroke-dasharray:1;stroke-dashoffset:0;transition:stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1)}
+  #heroChart .ncLine.ncHidden{stroke-dashoffset:1}
+  #heroChart .ncHover,#heroChart .ncFixed{transition:opacity .15s ease}
+  #heroChart .ncGuide,#heroChart .ncDot,#heroChart .ncTip{transition:all .12s ease-out}
+  .limits{display:grid;gap:0;font-size:14.5px;color:var(--ink-2);line-height:1.8;border-top:2px solid var(--ink);counter-reset:lim}
+  .limits div{padding:14px 0 14px 40px;border-bottom:1px solid var(--line);position:relative;counter-increment:lim}
+  .limits div::before{content:counter(lim,decimal-leading-zero);position:absolute;left:0;top:14px;font-family:var(--num);font-weight:800;color:var(--accent);font-size:13px}
+  .closing{text-align:center;padding:110px 0 40px}
+  .closing h2{font-size:clamp(26px,3.2vw,40px);font-weight:800;letter-spacing:.02em;margin:0 0 12px}
+  .closing p{color:var(--ink-2);line-height:1.9;margin:0 0 28px}
+  .closing .cta{background:var(--ink);color:#fff}
+  .closing .cta:hover{background:var(--accent)}
+  .footNote{text-align:center;font-size:11.5px;color:var(--ink-3);padding:0 0 40px}
+
+  /* ---------- app (map tool): full-bleed map, floating cards ---------- */
+  #app{height:100vh;height:100dvh;display:flex;flex-direction:column;--padL:calc(var(--lw) + 28px);--padR:calc(var(--rw) + 28px)}
+  #app.leftClosed{--padL:14px} #app.rightClosed{--padR:14px}
+  #app[hidden]{display:none}
+  .topbar{height:60px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--white);border-bottom:1px solid var(--line);position:relative;z-index:6}
+  .topbar .brand{font-weight:700;letter-spacing:.04em}
+  .brandHome{text-decoration:none;border-radius:12px;padding:6px 10px 6px 6px;margin-left:-6px;transition:background .15s}
+  .brandHome:hover{background:var(--mist)} .brandHome:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .topbar .actions{display:flex;gap:8px}
+  .ghost{border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer}
+  .ghost:hover{border-color:var(--ink-3)}
+  .ghost[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .ghost.small{padding:4px 12px;font-size:12px;margin:2px 0 6px 26px}
+  .panelToggle[aria-pressed="true"]{background:var(--white);color:var(--ink);border-color:var(--ink)}
+  .panelToggle[aria-pressed="false"]{color:var(--ink-3)}
+  /* first-visit tour: the hole's huge shadow is the grey veil, so only the highlighted area stays bright */
+  #tour{position:absolute;inset:0;z-index:12}
+  #tour[hidden]{display:none}
+  .tourHole{position:absolute;border-radius:22px;box-shadow:0 0 0 200vmax rgba(24,26,32,.66);outline:2px dashed rgba(255,255,255,.85);outline-offset:4px;
+    transition:left .35s ease,top .35s ease,width .35s ease,height .35s ease;pointer-events:none}
+  .tourTip{position:absolute;width:min(340px,calc(100% - 32px));color:#fff;transition:left .35s ease,top .35s ease;
+    background:rgba(24,26,32,.78);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+  .tourStep{font:800 13px/1 var(--num);letter-spacing:.2em;color:var(--accent);margin-bottom:10px}
+  .tourTip h3{margin:0 0 10px;font-size:24px;font-weight:800;letter-spacing:.02em;line-height:1.3}
+  .tourBody{margin:0 0 18px;font-size:14.5px;line-height:1.85;color:rgba(255,255,255,.92)}
+  .tourBody b{color:#fff}
+  .tourBtns{display:flex;align-items:center;gap:8px}
+  .tourBtns button{border-radius:999px;padding:9px 18px;font-size:13.5px;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff}
+  .tourBtns button:hover{border-color:#fff;background:rgba(255,255,255,.12)}
+  .tourBtns .tourNext{background:var(--accent);border-color:var(--accent)} .tourBtns .tourNext:hover{background:#ff4aa3}
+  .tourBtns .tourSkip{border:none;padding:9px 6px;color:rgba(255,255,255,.75);text-decoration:underline;text-underline-offset:3px}
+  .tourBtns .tourPrev[hidden]{display:none}
+  .tourDots{display:flex;gap:6px;margin:0 auto 0 6px} .tourDots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.4)} .tourDots i.on{background:#fff}
+  @media (prefers-reduced-motion:reduce){.tourHole,.tourTip{transition:none}}
+
+  /* opening flight: letterbox bars, vignette (blurred while moving), big place card bottom-left, skip bottom-right */
+  #flyFx{position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden}
+  #flyFx[hidden]{display:none}
+  .flyVig{position:absolute;inset:0;transition:backdrop-filter .3s ease;
+    background:linear-gradient(to top,rgba(10,12,18,.72),rgba(10,12,18,.28) 34%,transparent 58%),radial-gradient(ellipse at 50% 45%,transparent 40%,rgba(10,12,18,.5))}
+  #flyFx.moving .flyVig{backdrop-filter:blur(2.5px) saturate(.6) brightness(.92)}
+  .flyBars::before,.flyBars::after{content:"";position:absolute;left:0;right:0;height:7vh;background:#0b0c10;z-index:1;animation:flyBar .5s ease both}
+  .flyBars::before{top:0} .flyBars::after{bottom:0;animation-name:flyBarB}
+  @keyframes flyBar{from{transform:translateY(-100%)}} @keyframes flyBarB{from{transform:translateY(100%)}}
+  .flyCard{position:absolute;left:max(32px,4vw);bottom:calc(7vh + 34px);z-index:2;color:#fff;opacity:0;transform:translateX(-24px);transition:opacity .25s ease,transform .35s cubic-bezier(.2,.9,.2,1)}
+  .flyCard.show{opacity:1;transform:none}
+  .flyCard::before{content:"";position:absolute;inset:-70px -140px -50px -80px;z-index:-1;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(10,12,18,.82),rgba(10,12,18,.55) 55%,transparent);filter:blur(6px)}
+  .flyCard{isolation:isolate}
+  .flyStep{font:800 13px/1 var(--num);letter-spacing:.24em;color:var(--accent);margin-bottom:8px;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+  .flyEn{font:800 clamp(34px,6vw,68px)/1 var(--num);letter-spacing:.02em;text-transform:uppercase;text-shadow:0 2px 0 rgba(0,0,0,.35),0 6px 28px rgba(0,0,0,.55)}
+  .flyZh{font-size:clamp(15px,1.6vw,19px);font-weight:700;letter-spacing:.12em;margin-top:8px;text-shadow:0 1px 10px rgba(0,0,0,.7)}
+  .flyLine{display:block;height:4px;width:0;background:var(--accent);margin-top:14px;border-radius:2px;box-shadow:0 0 14px rgba(255,46,147,.8)}
+  .flyCard.show .flyLine{width:72px;transition:width .6s ease .1s}
+  .flyDots{position:absolute;left:50%;bottom:calc(7vh + 14px);transform:translateX(-50%);z-index:2;display:flex;gap:8px}
+  .flyDots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35)} .flyDots i.on{background:var(--accent);box-shadow:0 0 10px var(--accent)}
+  .flySkip{position:absolute;right:max(24px,3vw);bottom:calc(7vh + 24px);z-index:2;pointer-events:auto;border:1px solid rgba(255,255,255,.4);background:rgba(12,13,18,.55);color:#fff;
+    border-radius:999px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
+  .flySkip:hover{background:var(--accent);border-color:var(--accent)}
+  @media (max-width:760px){ .flySkip{top:calc(7vh + 14px);bottom:auto} .flyCard{left:20px;right:20px} }
+  #app.flying .side,#app.flying .float,#app.flying #sheetBar,#app.flying .maplibregl-ctrl,#app.flying .tbPeek,#app.flying .maplibregl-marker{opacity:0 !important;pointer-events:none !important}
+  #app.flying .topbar{opacity:0;pointer-events:none}
+  @media (min-width:761px){ #app.flying .topbar{transform:translateY(-100%);opacity:1} }
+  .ntutMark{display:flex;align-items:center;gap:8px;pointer-events:none}
+  .ntutMark .dot{width:14px;height:14px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 0 0 0 rgba(255,46,147,.6);animation:ntutPulse 1.6s ease-out infinite}
+  .ntutMark span{background:var(--ink);color:#fff;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;box-shadow:var(--shadow);white-space:nowrap}
+  @keyframes ntutPulse{to{box-shadow:0 0 0 18px rgba(255,46,147,0)}}
+  @media (prefers-reduced-motion:reduce){.ntutMark .dot{animation:none}}
+
+  /* language switch (中 / EN), top-right on both pages */
+  .langSw{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--mist);margin-left:4px;flex:none}
+  .langSw button{border:none;background:transparent;color:var(--ink-3);border-radius:999px;padding:5px 10px;font:700 12px/1 var(--num),"Noto Sans TC",sans-serif;letter-spacing:.04em;cursor:pointer;min-width:34px}
+  .langSw button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .langSw button:hover:not([aria-pressed="true"]){color:var(--ink)}
+  .langSw.dark{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px)}
+  .langSw.dark button{color:rgba(255,255,255,.7)} .langSw.dark button[aria-pressed="true"]{background:#fff;color:var(--ink)}
+  .langSw.dark button:hover:not([aria-pressed="true"]){color:#fff}
+  .topbar .actions{align-items:center}
+  /* side buttons (top bar toggles + edge tabs): a small hop on hover and a pink glow that follows the pointer */
+  .panelToggle,.edgeBtn{position:relative;isolation:isolate;overflow:hidden;transition:box-shadow .2s ease,border-color .2s ease}
+  .panelToggle::before,.edgeBtn::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .2s ease;
+    background:radial-gradient(circle 52px at var(--mx,50%) var(--my,50%),rgba(255,46,147,.55),rgba(255,46,147,.16) 50%,transparent 80%)}
+  @media (hover:hover){
+    .panelToggle:hover::before,.edgeBtn:hover::before{opacity:1}
+    .panelToggle:hover,.edgeBtn:hover{border-color:var(--accent);box-shadow:0 0 0 1px rgba(255,46,147,.22),0 6px 22px rgba(255,46,147,.38)}
+  }
+  .hop{animation:hop .5s cubic-bezier(.3,1.7,.5,1)}
+  @keyframes hop{0%{translate:0 0;scale:1}35%{translate:0 -4px;scale:1.06}70%{translate:0 1px;scale:.98}100%{translate:0 0;scale:1}}
+  @media (prefers-reduced-motion:reduce){.hop{animation:none}}
+
+  /* top bar auto-hides on desktop; the floating cards move up with it (--tb = space the bar takes) */
+  @property --tb{syntax:'<length>';inherits:true;initial-value:60px}
+  #app{position:relative;--tb:60px;transition:--tb .28s ease}
+  .topbar{transition:transform .28s ease}
+  .tbPeek{display:none}
+  @media (min-width:761px){
+    .topbar{position:absolute;top:0;left:0;right:0}
+    #app.barHidden{--tb:0px}
+    #app.barHidden .topbar{transform:translateY(-100%)}
+    #app.barHidden .tbPeek{display:flex}
+    .tbPeek{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:7;width:54px;height:18px;border:none;border-radius:0 0 12px 12px;background:var(--white);box-shadow:var(--shadow);cursor:pointer;align-items:center;justify-content:center;padding:0}
+    .tbPeek span{width:7px;height:7px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:translateY(-2px) rotate(45deg)}
+    #app .side{top:calc(14px + var(--tb))}
+    #app #topControls{top:calc(12px + var(--tb))}
+    #app #nowWrap{top:calc(68px + var(--tb))}
+    #app #legendBox{top:calc(14px + var(--tb))}
+    #app #pickHint{top:calc(64px + var(--tb))}
+    #app .maplibregl-ctrl-top-right{top:calc(58px + var(--tb)) !important}
+  }
+  .workspace{flex:1;min-height:0;position:relative;background:var(--mist)}
+  .mapWrap{position:absolute;inset:0}
+  #map{position:absolute;inset:0}
+
+  .side{position:absolute;top:14px;bottom:14px;z-index:4;background:var(--white);border-radius:var(--r-panel);box-shadow:var(--shadow-lg);
+    display:flex;flex-direction:column;overflow:hidden;transition:transform .28s ease,opacity .28s ease}
+  .side.left{left:14px;width:var(--lw)} .side.right{right:14px;width:var(--rw)}
+  #app.leftClosed .side.left{transform:translateX(calc(-100% - 24px));opacity:0;pointer-events:none}
+  #app.rightClosed .side.right{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
+  .sideHead{display:flex;justify-content:space-between;align-items:center;padding:18px 18px 8px;flex:none}
+  .sideHead h2{font-size:17px;font-weight:700;margin:0;letter-spacing:.02em}
+  .iconBtn{width:32px;height:32px;border-radius:50%;border:none;background:var(--mist);cursor:pointer;color:var(--ink-2);font-size:15px;line-height:1}
+  .iconBtn:hover{background:var(--line)}
+  .sideBody{overflow-y:auto;padding:0 18px 18px;flex:1;scrollbar-width:thin}
+
+  /* collapsible sections (⊞ / ⊟) */
+  details.fold{border-top:1px solid var(--line)}
+  details.fold > summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 0;font-size:14px;font-weight:700;color:var(--ink)}
+  details.fold > summary::-webkit-details-marker{display:none}
+  details.fold > summary::after{content:"+";flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1.5px solid var(--ink-2);border-radius:6px;font-size:14px;font-weight:600;color:var(--ink-2);line-height:1}
+  details.fold[open] > summary::after{content:"−"}
+  .secBody{padding:0 0 16px}
+  details.grp > summary{list-style:none;cursor:pointer;font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--ink-3);padding:8px 0 2px}
+  details.grp > summary::-webkit-details-marker{display:none}
+  details.grp > summary::after{content:" ▾";font-size:10px} details.grp:not([open]) > summary::after{content:" ▸"}
+  label.lyr{display:flex;align-items:center;gap:10px;padding:7px 0;cursor:pointer}
+  label.lyr input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--ink)}
+  label.lyr .txt{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+  label.lyr .nm{font-size:13.5px;font-weight:600;color:var(--ink)}
+  label.lyr .ct{font-size:11.5px;color:var(--ink-3)}
+  label.lyr.sub{padding:0 0 6px 26px}
+  label.lyr .sw,label.lyr .dot{flex:none}
+  .sw{width:18px;height:10px;border-radius:3px;flex:none;display:inline-block}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+  details.more summary{cursor:pointer;font-size:12px;color:var(--ink-3);list-style:none;margin-top:6px}
+  details.more summary::before{content:"＋ "} details.more[open] summary::before{content:"－ "}
+  #counts,#sources{font-size:11.5px;color:var(--ink-3);line-height:1.7;margin-top:4px}
+  #chart{width:100%;height:auto;display:block}
+  #chartTip{position:absolute;pointer-events:none;background:var(--white);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:12px;display:none;white-space:nowrap;box-shadow:var(--shadow)}
+  .chartwrap{position:relative}
+
+  /* floating controls on the map, kept between the two cards */
+  .float{position:absolute;z-index:3}
+  .pills{display:inline-flex;background:var(--white);border-radius:999px;padding:4px;gap:2px;box-shadow:var(--shadow)}
+  .pills button{border:none;background:transparent;color:var(--ink-2);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .pills button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .pills .sep{width:1px;background:var(--line);margin:6px 4px}
+  #topControls{top:12px;left:var(--padL);display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 2px 8px;max-width:calc(100% - var(--padL) - var(--padR) - 90px);transition:left .28s ease}
+  #topControls .pills{flex:none}
+  #nowWrap{top:68px;left:var(--padL);display:flex;flex-direction:column;align-items:flex-start;gap:8px;transition:left .28s ease}
+  #nowCard{width:244px}
+  .tileHead{display:inline-block;background:var(--ink);color:#fff;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:600;margin-bottom:6px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .tile{background:var(--white);border-radius:14px;padding:9px 12px 10px;box-shadow:var(--shadow);min-width:0}
+  .tile .k{font-size:11px;color:var(--ink-3);font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap}
+  .tile .k i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+  .tile .v{font-family:var(--num);font-size:22px;font-weight:800;line-height:1.2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile .v small{font-size:11px;color:var(--ink-3);font-weight:600;margin-left:3px}
+  .tile .s{font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile.na .v{color:var(--ink-3);font-size:16px}
+  .chip{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;vertical-align:middle}
+  #surfBadge{background:rgba(255,255,255,.92);border-radius:999px;padding:5px 12px;font-size:11.5px;color:var(--ink-3);box-shadow:var(--shadow);pointer-events:none}
+  #timeBar{left:calc(var(--padL) + (100% - var(--padL) - var(--padR)) / 2);bottom:14px;transform:translateX(-50%);
+    width:min(580px,calc(100% - var(--padL) - var(--padR) - 70px));background:var(--white);border-radius:20px;padding:14px 18px;box-shadow:var(--shadow-lg);transition:left .28s ease,width .28s ease}
+  .hourrow{display:flex;align-items:center;gap:12px}
+  #hour{flex:1;min-width:0;accent-color:var(--accent)}
+  #hourLabel{font-family:var(--num);font-weight:800;font-size:24px;min-width:74px;text-align:right}
+  #play{border:none;background:var(--accent);color:#fff;border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:12px;flex:none;box-shadow:0 4px 12px rgba(255,46,147,.35)}
+  #presetSeg{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}
+  #presetSeg button{border:none;background:var(--mist);color:var(--ink-2);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer}
+  #presetSeg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  #bestHead{margin-bottom:6px}
+  #bestHead b{color:var(--ink);font-weight:700}
+  #bestStrip{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;margin-bottom:10px}
+  #bestStrip button{height:16px;border:none;border-radius:4px;padding:0;cursor:pointer;position:relative}
+  #bestStrip button.now{outline:2px solid var(--accent);outline-offset:1px}
+  #bestStrip button.best::after{content:"";position:absolute;left:50%;top:-6px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ink)}
+  #bestStrip button.na{background:repeating-linear-gradient(45deg,#e7e8ec 0 3px,#f6f6f8 3px 6px)}
+  /* collapsible time bar: collapsed keeps the colour strip + slider; hovering (mouse) lifts it and shows everything */
+  .tbToggle{position:absolute;top:-13px;left:50%;transform:translateX(-50%);width:46px;height:22px;border:none;border-radius:999px;background:var(--white);box-shadow:var(--shadow);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .tbToggle span{width:8px;height:8px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:translateY(-2px) rotate(45deg);transition:transform .2s ease}
+  #timeBar.tbMini .tbToggle span{transform:translateY(2px) rotate(-135deg)}
+  #timeBar{transition:left .28s ease,width .28s ease,box-shadow .2s ease,translate .2s ease}
+  #timeBar.tbMini{padding-top:12px;padding-bottom:10px}
+  #timeBar.tbMini #bestHead,#timeBar.tbMini #presetSeg,#timeBar.tbMini #mVdLegend{display:none}
+  #timeBar.tbMini #bestStrip{margin-bottom:8px}
+  @media (hover:hover){
+    #timeBar:hover{translate:0 -4px;box-shadow:0 4px 10px rgba(16,18,24,.08),0 24px 50px rgba(16,18,24,.16)}
+    #timeBar.tbMini:hover #bestHead{display:block} #timeBar.tbMini:hover #presetSeg{display:flex}
+  }
+  #legendBox{right:var(--padR);top:14px;background:var(--white);border-radius:16px;padding:10px 14px;box-shadow:var(--shadow);max-width:230px;transition:right .28s ease}
+  #legendBox summary{font-size:12px;font-weight:700;color:var(--ink);cursor:pointer;list-style:none}
+  #legendBox summary::-webkit-details-marker{display:none}
+  #legendBox summary::after{content:" ▾";color:var(--ink-3)} #legendBox:not([open]) summary::after{content:" ▸"}
+  #legend .row{display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0;color:var(--ink-2)}
+  #pickHint{left:calc(var(--padL) + (100% - var(--padL) - var(--padR)) / 2);top:64px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:8px 18px;font-size:12.5px;font-weight:600;box-shadow:var(--shadow);pointer-events:none;white-space:nowrap}
+  .edgeBtn{top:50%;transform:translateY(-50%);border:none;background:var(--white);cursor:pointer;color:var(--ink);font-size:12.5px;font-weight:700;display:none;box-shadow:var(--shadow);padding:10px 12px}
+  #openLeft{left:0;border-radius:0 12px 12px 0} #openRight{right:0;border-radius:12px 0 0 12px}
+  #app.leftClosed #openLeft,#app.rightClosed #openRight{display:block}
+  .maplibregl-ctrl-top-right{right:calc(var(--padR) - 14px) !important;top:58px !important;transition:right .28s ease}
+  .maplibregl-ctrl-bottom-left{left:calc(var(--padL) - 14px) !important;transition:left .28s ease}
+  .maplibregl-ctrl-bottom-right{right:calc(var(--padR) - 14px) !important;transition:right .28s ease}
+  .maplibregl-ctrl-group{border-radius:12px !important;box-shadow:var(--shadow) !important}
+
+  /* markers: start (ring) and end (magenta pin), each with a pill label */
+  .locMark{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:grab;position:relative}
+  .endMark{width:24px;height:30px;cursor:grab;position:relative;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 28'%3E%3Cpath d='M11 27C11 27 2 16.5 2 10a9 9 0 0 1 18 0c0 6.5-9 17-9 17z' fill='%23ff2e93' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='11' cy='10' r='3.2' fill='%23fff'/%3E%3C/svg%3E")}
+  .mkLbl{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:var(--ink);color:#fff;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow);font-family:var(--num)}
+  .endMark .mkLbl{background:var(--accent)}
+
+  /* route planner card */
+  .stepper{background:var(--mist);border-radius:16px;padding:12px 12px 2px;margin:4px 0 14px}
+  .stp{display:flex;gap:10px;position:relative;padding-bottom:12px}
+  .stp:first-child::after{content:"";position:absolute;left:8px;top:24px;bottom:-2px;border-left:2px dotted #b8bac2}
+  .ico{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;position:relative;z-index:1}
+  .icoStart{background:#fff;border:5px solid var(--ink)}
+  .icoEnd{background:var(--accent);border:4px solid #fff;box-shadow:0 0 0 1.5px var(--accent)}
+  .stpBody{flex:1;min-width:0}
+  .stpLbl{font-size:11.5px;color:var(--ink-3);font-weight:700}
+  .stpVal{font-size:14px;font-weight:700;color:var(--ink);margin:2px 0 6px;line-height:1.45}
+  .mini{display:flex;gap:4px;flex-wrap:wrap;flex:none}
+  .mini button,.mini select{border:1px solid var(--line);background:var(--white);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;color:var(--ink);font-family:inherit}
+  .mini button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .searchRow{display:flex;gap:6px;align-items:center;margin:4px 0 2px}
+  #placeQ{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13.5px;background:var(--white);color:var(--ink);font-family:inherit}
+  #placeQ:focus{outline:none;border-color:var(--ink)}
+  #placeList button{display:block;width:100%;text-align:left;border:none;border-bottom:1px solid var(--line);background:none;padding:7px 2px;font-size:13px;cursor:pointer;color:var(--ink);font-family:inherit}
+  #placeList button:hover{color:var(--accent-ink)}
+  #endInfo{margin:2px 0 4px}
+  .prefLbl{font-size:12px;color:var(--ink-3);font-weight:700;margin:0 0 8px}
+  .chips button{padding:6px 12px;font-size:12.5px;font-weight:600}
+  .chips button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .planRow{display:flex;gap:8px;margin:14px 0 4px}
+  .primary{flex:1;background:var(--accent);color:#fff;border:none;border-radius:14px;padding:12px 16px;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(255,46,147,.3);font-family:inherit}
+  .primary:hover{background:var(--accent-ink)}
+  .planRow .ghost{border-radius:14px}
+  .privacy{margin:10px 0 8px}
+  #planNote{margin-top:6px;color:var(--ink)}
+  .rcard{border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:10px;cursor:pointer;background:var(--white);transition:border-color .15s,box-shadow .15s}
+  .rcard:hover{border-color:#c9cbd2}
+  .rcard.sel{border-color:var(--ink);box-shadow:0 8px 22px rgba(16,18,24,.1)}
+  .rcard .hd{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800}
+  .rcard .badge{font-size:11px;font-weight:700;background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;padding:2px 8px}
+  .rcard .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 4px}
+  .rcard .stats b{display:block;font-family:var(--num);font-size:21px;font-weight:800;line-height:1.15}
+  .rcard .stats b small{font-size:11px;font-weight:600;color:var(--ink-3);margin-left:2px}
+  .rcard .stats span{font-size:11px;color:var(--ink-3);font-weight:600}
+  .rcard .sum{font-size:12.5px;color:var(--ink-2);line-height:1.6}
+  .rcard .use{margin-top:10px;width:100%;border:none;border-radius:12px;padding:9px;font-size:13px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff;font-family:inherit}
+  .rcard:not(.sel) .use{background:var(--mist);color:var(--ink)}
+  .swatch{display:inline-block;width:18px;height:5px;border-radius:3px;vertical-align:middle;flex:none}
+  .swatch.rec{background:var(--accent);box-shadow:0 0 6px 1px rgba(255,46,147,.6)} .swatch.short{background:repeating-linear-gradient(90deg,#55585f 0 4px,transparent 4px 7px)}
+  table.cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px;color:var(--ink-2)}
+  table.cmp th{font-weight:700;color:var(--ink);text-align:right;padding:4px 0 4px 8px;white-space:nowrap}
+  table.cmp td{padding:6px 0;border-top:1px solid var(--line)}
+  table.cmp td+td{text-align:right;padding-left:8px;white-space:nowrap;color:var(--ink);font-family:var(--num);font-weight:600}
+  table.cmp td.better{color:var(--accent-ink);font-weight:800}
+
+  #mVdLegend{display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+  #mVdLegend .bar{display:flex;gap:2px;align-items:center}
+  #mVdLegend .bar span{flex:1;height:6px;border-radius:2px}
+  #mVdLegend .ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-3);margin-top:2px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+  .seg button:disabled{opacity:.4;cursor:default}
+  .seg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+  #aqiFind button{padding:5px 10px;font-size:12px}
+  #aqiFindOut{margin-top:8px;font-size:12.5px;color:var(--ink-2);line-height:1.7}
+  #aqiFindOut button{display:flex;justify-content:space-between;width:100%;border:none;border-bottom:1px solid var(--line);background:none;padding:7px 0;font-size:13px;cursor:pointer;color:var(--ink);text-align:left;font-family:inherit}
+  #aqiFindOut button:hover{color:var(--accent-ink)}
+  #routeInfo{font-size:13px;color:var(--ink-2);line-height:1.75;margin-top:10px}
+  #routeInfo b{color:var(--ink);font-weight:700}
+  #routeInfo button{border:1px solid var(--line);background:var(--white);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+  #tip{font-size:13.5px;line-height:1.75;color:var(--ink-2)}
+  #tip strong{color:var(--accent-ink);font-weight:700}
+  .aqiHint{margin-top:10px;padding:10px 12px;background:var(--accent-soft);border-radius:12px;font-size:12.5px;line-height:1.65;color:var(--ink-2)}
+  .aqiHint button{margin-left:4px;border:1px solid var(--accent);background:var(--white);color:var(--accent-ink);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer}
+  .maplibregl-popup-content{border-radius:14px;font-size:13px;line-height:1.6;padding:12px 14px;box-shadow:var(--shadow-lg)}
+  .pop h3{margin:0 0 4px;font-size:15px;font-weight:700}
+  .pop .muted{color:var(--ink-3);font-size:11.5px}
+  #sheetBar{display:none}
+
+  /* ---------- narrow desktop / tablet: slimmer cards; the left one starts closed (see start-up code) ---------- */
+  @media (min-width:761px) and (max-width:1100px){
+    :root{--lw:270px;--rw:310px}
+    #nowCard{width:200px} .tile .v{font-size:18px} .tile .s{display:none}
+    #topControls .pills button{padding:6px 10px}
+  }
+
+  /* ---------- phone: map + bottom drawer ---------- */
+  @media (max-width:760px){
+    .introNav{padding:0 20px;height:64px} .navR a{display:none}
+    .heroGrid{grid-template-columns:1fr;gap:20px;padding:8px 20px 20px}
+    .heroCopy h1{font-size:34px}
+    .routeStats .ov .v{font-size:22px}
+    .heroStats{grid-template-columns:repeat(2,minmax(0,1fr));padding:18px 20px 0;gap:16px}
+    .heroStats .ov .v{font-size:28px}
+    .heroMeta{padding:14px 20px 84px;gap:14px;flex-wrap:wrap} .heroMeta span:nth-child(2){display:none}
+    .adviceWrap{padding:0 16px}
+    .advice{grid-template-columns:auto minmax(0,1fr);padding:18px;gap:14px} .advice button{grid-column:1/-1}
+    #story{padding:8px 20px 32px}
+    .sec{padding-top:64px}
+    .secHead{grid-template-columns:1fr;gap:4px}
+    .indent{margin-left:0}
+    .grid3{grid-template-columns:1fr}
+    .stat + .stat{padding-left:0;border-left:none;border-top:1px solid var(--line)}
+    .chartFig{padding:14px 12px 10px}
+    .topbar{height:52px;padding:0 12px}
+    .topbar .panelToggle{display:none}
+    #app{--sheet:46vh;--padL:12px;--padR:12px}
+    #app.sheetPeek{--sheet:0px}
+    .side{top:auto;left:0 !important;right:0 !important;width:auto !important;bottom:0;height:var(--sheet);border-radius:0;box-shadow:none;
+      transform:none !important;opacity:1 !important;pointer-events:auto !important;display:none;transition:height .25s ease}
+    #app[data-tab="route"] #rightPanel,#app[data-tab="info"] #leftPanel{display:flex}
+    .sideHead{display:none}
+    .sideBody{padding:4px 16px 20px}
+    .pills button{padding:6px 10px;font-size:12px}
+    #presetSeg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    #presetSeg button{flex:none}
+    .maplibregl-ctrl-top-right,.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:none}
+    .maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{left:auto;right:auto}
+    #sheetBar{display:flex;position:absolute;left:0;right:0;bottom:var(--sheet);z-index:6;background:var(--white);border-radius:20px 20px 0 0;
+      box-shadow:0 -6px 20px rgba(16,18,24,.08);padding:8px 12px 6px;flex-direction:column;align-items:center;transition:bottom .25s ease}
+    #sheetBar .handle{width:40px;height:4px;border-radius:2px;background:var(--line);margin-bottom:8px;border:none;cursor:pointer}
+    #sheetBar .pills{box-shadow:none;background:var(--mist)}
+    #timeBar{left:12px;right:12px;width:auto;transform:none;bottom:calc(var(--sheet) + 86px);transition:bottom .25s ease;padding:10px 12px;border-radius:18px}
+    #hourLabel{font-size:20px;min-width:62px}
+    #topControls{left:12px;right:12px;max-width:none;overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start;top:12px;scrollbar-width:none}
+    #topControls .pills{flex:none}
+    #nowWrap{top:62px;left:12px;right:12px}
+    #nowCard{width:100%}
+    .tileHead{font-size:11px;padding:3px 10px;margin-bottom:4px}
+    .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+    .tile{padding:6px 8px;border-radius:12px}
+    .tile .k{font-size:10px} .tile .v{font-size:16px} .tile .v small{font-size:10px} .tile .s{display:none}
+    .tile .chip{display:none}
+    #surfBadge{display:none}
+    #pickHint{left:50%;top:auto;bottom:calc(var(--sheet) + 220px)}
+    #legendBox{display:none}
+    #app.vdOn #mVdLegend{display:block}           /* phone has no legend box: show the car-flow scale in the time bar */
+    .edgeBtn{display:none !important}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ narrative intro ============ -->
+<main id="intro">
+  <section class="heroX">
+    <div class="heroBg" aria-hidden="true"><i class="st s1"></i><i class="st s2"></i><i class="st s3"></i><i class="st s4"></i><i class="lines"></i><i class="leak"></i><i class="vig"></i><i class="grain"></i></div>
+    <nav class="introNav"><span class="brand"><i></i>RUN SMART · TAIPEI</span>
+      <span class="navR"><a href="#story">研究故事</a><a href="#sources-sec">資料限制</a><button class="navCta enterMap">進入地圖</button>
+        <span class="langSw dark" role="group" aria-label="Language / 語言"><button data-lang="zh" aria-pressed="true">中</button><button data-lang="en" aria-pressed="false">EN</button></span></span></nav>
+    <div class="heroGrid">
+      <div class="heroCopy">
+        <div class="kicker">臺北・跑者・空氣品質</div>
+        <h1>跑步之前，<br>先看一眼空氣。</h1>
+        <p>跑步時每分鐘吸入的空氣是靜止時的好幾倍。我們把臺北 12 個空品測站 30 天的逐時資料，和跑者常去的公園、河濱、人行道與樹蔭放在同一張地圖上，讓你挑一個空氣比較乾淨的時段與路線出門。</p>
+        <button class="cta enterMap">進入地圖 <span aria-hidden="true">→</span></button>
+        <ul class="feats">
+          <li>時間軸分色：找出你這裡空氣較好的時段</li>
+          <li>自動規劃路線：避開車多、人潮與夜市</li>
+          <li>人行道、樹蔭、車流，一張地圖看完</li>
+        </ul>
+      </div>
+      <figure class="heroRoute">
+        <svg id="heroRoute" viewBox="0 0 440 330" role="img" aria-label="大安森林公園外圈路線"></svg>
+        <div class="routeStats" id="routeStats"></div>
+        <figcaption class="cap" id="heroRouteCap"></figcaption>
+      </figure>
+    </div>
+    <div class="heroStats" id="heroStats"></div>
+    <div class="heroMeta"><span>Est. 2026</span><span>25°02′N 121°33′E</span><span>Taipei · 12 stations · 30 days</span><a href="#story">往下看資料 ↓</a></div>
+  </section>
+
+  <div class="adviceWrap"><div class="advice" id="advice"></div></div>
+
+  <div id="story">
+    <section class="sec">
+      <div class="secHead"><div class="secNo">01/</div><div><h2>為什麼跑者要在意</h2><p>路跑本身不會造成肺癌，但空氣品質是戶外跑者值得在意的環境因素。本專題不推論跑步與肺癌之間的因果關係。</p></div></div>
+      <div class="grid3 indent">
+        <div class="stat"><b>約 8<small>倍</small></b><span>中等強度運動時，每分鐘通氣量約為靜止時的 8 倍（8.1 → 62.8 L/min）。</span><span class="src">Pasqua et al. (2018), IJERPH</span></div>
+        <div class="stat"><b>第 1<small>級</small></b><span>戶外空氣污染與懸浮微粒被列為第一級致癌物。</span><span class="src">IARC (2013)</span></div>
+        <div class="stat"><b>清晨<small>與</small>傍晚</b><span>國人跑步時段主要集中在清晨與傍晚至夜間，剛好和上下班車潮重疊。</span><span class="src">運動部《114 年運動現況調查報告》</span></div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="secHead"><div class="secNo">02/</div><div><h2>我們用了哪些資料</h2><p>全部是公開資料，來源、時間與限制都寫在 README。</p></div></div>
+      <div class="grid3 indent">
+        <div class="stat"><b class="num" id="nStations">12<small>站</small></b><span>臺北市環保局空品監測站，含 3 個設在路口的交通測站。</span></div>
+        <div class="stat"><b class="num" id="nRows">—</b><span id="periodTxt">逐時觀測資料</span></div>
+        <div class="stat"><b class="num" id="nPlaces">—</b><span>OSM 公園／河濱跑點、商圈市集、登記工廠，用來看路線周邊環境。</span></div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="secHead"><div class="secNo">03/</div><div><h2>資料告訴我們的事</h2><p>以下數字都是網頁載入時，直接由資料算出來的。</p></div></div>
+      <div class="indent">
+        <div class="grid3">
+          <div class="stat finding"><b class="num" id="fPeak">—</b><span id="fPeakTxt"></span></div>
+          <div class="stat finding"><b class="num" id="fWeekend">—</b><span id="fWeekendTxt"></span></div>
+          <div class="stat finding"><b class="num" id="fAqi">—</b><span id="fAqiTxt"></span></div>
+        </div>
+        <figure class="chartFig">
+          <figcaption>平日 NO₂（和車流相關）12 站平均，24 小時｜粉色帶＝上下班尖峰｜滑鼠移到圖上看每小時數值</figcaption>
+          <svg id="heroChart" viewBox="0 0 680 240" tabindex="0" role="img" aria-label="平日 NO2 24 小時變化"></svg>
+        </figure>
+      </div>
+    </section>
+
+    <section class="sec" id="sources-sec">
+      <div class="secHead"><div class="secNo">04/</div><div><h2>結論與限制</h2><p>同一條路線，換個時段，車流相關的污染可以差到一倍以上。地圖能幫你比較「時段」；但要比較兩條路線，這份資料還不夠細。</p></div></div>
+      <div class="limits indent">
+        <div>只有 12 個測站：路線與公園的數值是「最近測站」的值，全區面是依距離推估，都不是現場實測。</div>
+        <div>只有 2026/09/17–10/16 的 30 天秋季資料，代表「通常」的情況，不是即時預報。</div>
+        <div>這些都是暴露的替代指標，不能用來證明對肺部健康的影響。</div>
+      </div>
+    </section>
+
+    <section class="closing">
+      <h2>挑一個時段，跑一條你的路線</h2>
+      <p>拖動時間軸、在地圖上點選起點與終點，或匯入 GPX。</p>
+      <button class="cta enterMap">進入地圖 <span aria-hidden="true">→</span></button>
+    </section>
+    <div class="footNote">首頁的背景是程式繪製的動態模糊效果，不是照片。</div>
+  </div>
+</main>
+
+<!-- ============ map tool ============ -->
+<div id="app" hidden data-tab="route">
+  <header class="topbar">
+    <a class="brand brandHome" id="brandHome" href="#" title="回到首頁（研究故事）"><i></i>跑前空品地圖</a>
+    <div class="actions">
+      <button class="ghost panelToggle" id="toggleLeft" aria-pressed="true">圖層與時段</button>
+      <button class="ghost panelToggle" id="toggleRight" aria-pressed="true">路線規劃</button>
+      <span class="langSw" role="group" aria-label="Language / 語言"><button data-lang="zh" aria-pressed="true">中</button><button data-lang="en" aria-pressed="false">EN</button></span>
+    </div>
+  </header>
+  <button class="tbPeek" id="tbPeek" aria-label="顯示上方工具列" title="顯示上方工具列"><span aria-hidden="true"></span></button>
+
+  <div class="workspace">
+    <div class="mapWrap">
+      <div id="map"></div>
+      <!-- first-visit tour: grey veil with a spotlight on one area at a time, white text beside it -->
+      <div id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+        <div class="tourHole" aria-hidden="true"></div>
+        <div class="tourTip"><div class="tourStep"></div><h3 id="tourTitle"></h3><p class="tourBody"></p>
+          <div class="tourBtns"><button class="tourSkip"></button><span class="tourDots"></span><button class="tourPrev"></button><button class="tourNext"></button></div></div>
+      </div>
+      <!-- opening flight: Taiwan -> northern Taiwan -> Taipei City -> Taipei Tech (first visit only) -->
+      <div id="flyFx" hidden>
+        <div class="flyBars" aria-hidden="true"></div><div class="flyVig" aria-hidden="true"></div>
+        <div class="flyCard" aria-live="polite"><div class="flyStep"></div><div class="flyEn"></div><div class="flyZh"></div><i class="flyLine"></i></div>
+        <div class="flyDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <button class="flySkip" id="flySkip">略過動畫 ›</button>
+      </div>
+      <div class="float" id="topControls">
+        <div class="pills" id="polSeg"><button data-v="AQI" aria-pressed="true">AQI</button><span class="sep"></span></div>
+        <div class="pills" id="polSeg2"><button data-v="NO2" aria-pressed="false">NO₂</button><button data-v="PM25" aria-pressed="false">PM2.5</button><button data-v="O3" aria-pressed="false">O₃</button></div>
+        <div class="pills" id="dtSeg"><button data-v="WD" aria-pressed="true">平日</button><button data-v="WE" aria-pressed="false">假日</button></div>
+      </div>
+      <div class="float" id="pickHint" hidden></div>
+      <div class="float" id="nowWrap"><div id="nowCard"></div><div id="surfBadge">淡色面＝推估，非實測</div></div>
+      <div class="float" id="timeBar">
+        <button id="tbToggle" class="tbToggle" aria-expanded="true" aria-controls="timeBar" title="收合時間軸"><span aria-hidden="true"></span></button>
+        <div id="bestHead" class="note"></div>
+        <div id="bestStrip" role="group" aria-label="24 小時分色，點一格跳到該小時"></div>
+        <div class="hourrow">
+          <button id="play" title="播放 24 小時" aria-label="播放">▶</button>
+          <input id="hour" type="range" min="0" max="23" step="1" value="8" aria-label="小時">
+          <span id="hourLabel" class="num">08:00</span>
+        </div>
+        <div id="presetSeg">
+          <button data-h="5">清晨 05</button><button data-h="8">早尖峰 08</button><button data-h="12">午間 12</button>
+          <button data-h="18">晚尖峰 18</button><button data-h="21">夜跑 21</button><button data-h="3">深夜 03</button>
+        </div>
+        <div id="mVdLegend"></div>
+      </div>
+      <details class="float" id="legendBox"><summary>圖例</summary><div id="legend"></div></details>
+      <button class="float edgeBtn" id="openLeft" aria-label="展開圖層與時段">圖層 ›</button>
+      <button class="float edgeBtn" id="openRight" aria-label="展開路線規劃">‹ 路線</button>
+    </div>
+
+    <aside class="side left" id="leftPanel">
+      <div class="sideHead"><h2>圖層與時段</h2><button class="iconBtn" id="closeLeft" aria-label="收合">‹</button></div>
+      <div class="sideBody">
+        <details class="fold" open>
+          <summary>圖層</summary>
+          <div class="secBody">
+            <details class="grp" open><summary>空氣品質</summary>
+              <label class="lyr"><input type="checkbox" id="surfaceOn" checked><span class="sw" style="background:linear-gradient(90deg,#3fae4955,#f2cf2e55,#f08c2a55)"></span><span class="txt"><span class="nm">全區推估面</span><span class="ct">淡色，由 12 站推估，非實測</span></span></label>
+            </details>
+            <details class="grp" open><summary>跑步環境</summary>
+              <label class="lyr"><input type="checkbox" id="poiWalk"><span class="sw" style="background:#475569;height:6px"></span><span class="txt"><span class="nm">人行道</span><span class="ct" id="nWalk"></span></span></label>
+              <label class="lyr"><input type="checkbox" id="poiTree"><span class="sw" style="background:radial-gradient(#3f7f4c,#3f7f4c22)"></span><span class="txt"><span class="nm">樹蔭</span><span class="ct" id="nTree"></span></span></label>
+              <label class="lyr"><input type="checkbox" id="poiPark"><span class="sw" style="background:#b7d7a8;border:1px solid #7fae6f"></span><span class="txt"><span class="nm">公園綠地</span><span class="ct" id="nPark"></span></span></label>
+              <label class="lyr"><input type="checkbox" id="poiShop" checked><span class="dot" style="background:#23395d"></span><span class="txt"><span class="nm">商圈市集</span><span class="ct" id="nShop"></span></span></label>
+              <label class="lyr sub"><input type="checkbox" id="poiClosed"><span class="txt"><span class="ct">也顯示未營業的夜市（空心）</span></span></label>
+              <label class="lyr"><input type="checkbox" id="poiFactory"><span class="dot" style="background:#6b6b6b;border-radius:2px"></span><span class="txt"><span class="nm">工廠</span><span class="ct" id="nFactory"></span></span></label>
+            </details>
+            <details class="grp" open><summary>交通與人流</summary>
+              <label class="lyr"><input type="checkbox" id="poiVd"><span class="sw" style="background:linear-gradient(90deg,#3fae6a,#f2b33d,#8e1c1c);height:6px"></span><span class="txt"><span class="nm">車流（道路上色）</span><span class="ct" id="nVd"></span></span></label>
+              <label class="lyr"><input type="checkbox" id="poiMrt"><span class="dot" style="background:radial-gradient(#3b6ea8aa,#3b6ea811)"></span><span class="txt"><span class="nm">人流（捷運站光暈）</span><span class="ct" id="nMrt"></span></span></label>
+              <label class="lyr sub"><input type="checkbox" id="poiFlow"><span class="txt"><span class="ct">起訖流向（動畫）</span><span class="ct" id="nFlow"></span></span></label>
+              <button class="ghost small" id="flowPause" hidden>暫停動畫</button>
+            </details>
+            <details class="more"><summary>圖層說明</summary><div class="note" style="margin-top:6px">商圈市集＝夜市／攤販集中場（依營業時間亮起）＋傳統市場（無營業時間，固定顯示）。工廠是「登記工廠」，不等於污染源。人行道：深灰＝步道型（實體），淺灰＝標線型（地面標線劃設）；縮小時以細線表示分布，放大到街道層級顯示實際範圍。樹蔭：縮小時以綠色濃淡表示樹木密度，放大後顯示每一棵樹（深綠＝行道樹、淺綠＝公園樹木）；樹多不等於一定有遮蔭。</div></details>
+          </div>
+        </details>
+        <details class="fold">
+          <summary>依空品等級找時段與地點</summary>
+          <div class="secBody"><div class="seg" id="aqiFind"></div><div id="aqiFindOut"></div></div>
+        </details>
+        <details class="fold">
+          <summary id="chartTitle">24 小時變化</summary>
+          <div class="secBody">
+            <div class="chartwrap">
+              <svg id="chart" viewBox="0 0 340 170" role="img" aria-label="24 小時折線圖"></svg>
+              <div id="chartTip"></div>
+            </div>
+            <div class="note">點曲線可跳到該小時。灰色虛線＝12 站平均。</div>
+          </div>
+        </details>
+        <details class="fold">
+          <summary>資料來源與檢核</summary>
+          <div class="secBody"><div id="sources"></div><div id="counts"></div>
+            <button class="ghost small" id="flyReplay" style="margin-left:0;margin-top:10px">重播開場動畫</button>
+            <button class="ghost small" id="tourReplay" style="margin-left:4px;margin-top:10px">重看新手教學</button></div>
+        </details>
+      </div>
+    </aside>
+
+    <aside class="side right" id="rightPanel">
+      <div class="sideHead"><h2>路線規劃</h2><button class="iconBtn" id="closeRight" aria-label="收合">›</button></div>
+      <div class="sideBody">
+        <div class="stepper">
+          <div class="stp">
+            <span class="ico icoStart" aria-hidden="true"></span>
+            <div class="stpBody">
+              <div class="stpLbl">起點・我的位置</div>
+              <div id="locInfo" class="stpVal">尚未設定</div>
+              <div class="mini">
+                <button id="pickStart" aria-pressed="false">地圖點選</button>
+                <button id="locBtn">GPS</button>
+                <select id="distSel" aria-label="選擇行政區"><option value="">行政區</option></select>
+                <button id="locClear" hidden>清除</button>
+              </div>
+            </div>
+          </div>
+          <div class="stp">
+            <span class="ico icoEnd" aria-hidden="true"></span>
+            <div class="stpBody">
+              <div class="stpLbl">終點・想跑到哪裡</div>
+              <div class="searchRow"><input id="placeQ" type="search" placeholder="捷運站、公園、路名…" autocomplete="off" aria-label="搜尋終點"><div class="mini"><button id="pickEnd" aria-pressed="false">地圖點選</button></div></div>
+              <div id="placeList"></div>
+              <div id="endInfo" class="note"></div>
+            </div>
+          </div>
+        </div>
+        <div class="prefLbl">我比較在意</div>
+        <div class="seg chips" id="prefSeg"></div>
+        <div class="planRow"><button id="planBtn" class="primary">規劃路線</button><button id="planClear" class="ghost">清除終點</button></div>
+        <div id="planOut"></div>
+        <div id="planNote" class="note"></div>
+        <div class="note privacy">位置只在這台裝置上計算，不會上傳。</div>
+
+        <details class="fold" id="mySec">
+          <summary>我的路線（自己畫／匯入 GPX）</summary>
+          <div class="secBody">
+            <div class="seg">
+              <button id="drawBtn" aria-pressed="false">畫路線</button>
+              <button id="gpxBtn">匯入 GPX</button>
+              <button id="undoBtn">復原</button>
+              <button id="clearBtn">清除</button>
+              <input id="gpxInput" type="file" accept=".gpx,application/gpx+xml" hidden>
+            </div>
+            <label class="note" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="trimEnds" checked> 匯入時隱藏起終點 200 m</label>
+            <div id="routeInfo"></div>
+          </div>
+        </details>
+        <details class="fold">
+          <summary>什麼時候跑比較好</summary>
+          <div class="secBody"><div id="tip"></div></div>
+        </details>
+      </div>
+    </aside>
+
+    <div id="sheetBar">
+      <button class="handle" id="sheetHandle" aria-label="展開或收合面板"></button>
+      <div class="pills" id="sheetTabs"><button data-tab="route" aria-pressed="true">路線規劃</button><button data-tab="info" aria-pressed="false">圖層與時段</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="data/data.js"></script>
+<script src="data/poi.js"></script>
+<script src="data/mrt.js"></script>
+<script src="data/vd.js"></script>
+<script src="data/vd_roads.js"></script>
+<script src="data/mrt_od.js"></script>
+<script src="data/sidewalk.js"></script>
+<script src="data/marked.js"></script>
+<script src="data/parks.js"></script>
+<script src="data/walk_meta.js"></script>
+<script src="data/trees.js"></script>
+<script src="data/walk_net.js"></script>
+<script src="i18n.js"></script>
+<script>
+const D = window.AIR_DATA;
+const POL = {
+  AQI: { get label() { return L('AQI 空氣品質指標', 'AQI air quality index'); }, unit: '' },
+  NO2: { get label() { return L('NO₂ 二氧化氮', 'NO₂ nitrogen dioxide'); }, unit: 'ppb' },
+  PM25:{ get label() { return L('PM2.5 細懸浮微粒', 'PM2.5 fine particles'); }, unit: 'μg/m³' },
+  O3:  { get label() { return L('O₃ 臭氧', 'O₃ ozone'); }, unit: 'ppb' }
+};
+const DT = dt => dt === 'WD' ? L('平日', 'Weekday') : L('假日', 'Weekend');
+// Pollutants: sequential single-hue ramp (light -> dark), matches the proposal's coral palette
+const RAMP = ['#fde0d2', '#fbb49a', '#f4826a', '#e04f3e', '#a8261d'];
+// AQI: the six official categories (hues follow the MOENV scale, toned slightly for a light basemap)
+const AQI_RAMP = ['#3fae49', '#f2cf2e', '#f08c2a', '#e0483b', '#8e44ad', '#7e0023'];
+const AQI_NAMES_ZH = ['良好', '普通', '對敏感族群不健康', '對所有族群不健康', '非常不健康', '危害'];
+const AQI_NAMES_EN = ['Good', 'Moderate', 'Unhealthy for sensitive groups', 'Unhealthy', 'Very unhealthy', 'Hazardous'];
+const AQI_NAMES = new Proxy(AQI_NAMES_ZH, { get: (t, k) => (LANG === 'en' ? AQI_NAMES_EN : AQI_NAMES_ZH)[k] });
+const rampFor = p => p === 'AQI' ? AQI_RAMP : RAMP;
+const FAR_KM = 2;                       // venue farther than this from its station = low reference value
+const SAMPLE_M = 50;                    // route is sampled every 50 m to find each piece's nearest station
+const ROUTE_KEY = 'runner-air-route';
+const TRIM_M = 200;                     // GPX privacy trim at each end
+const GAP_M = 500;                      // GPX points farther apart than this = signal gap, not joined
+// route: array of [lon,lat]; a null entry breaks the line (GPX segment or signal gap)
+const state = { dt: 'WD', pol: 'AQI', hour: 8, station: null, route: [], routeMeta: null, drawing: false, surface: true, myLoc: null, myLocName: '', focus: null, pick: null };
+const busy = () => state.drawing || !!state.pick;     // drawing a route or picking a point on the map: other layers stay quiet
+let RA = null;                          // route analysis, rebuilt whenever the route changes
+
+// ---- Fixed class breaks per pollutant: quintiles over ALL station x day-type x hour means.
+// Same breaks for every hour / day type, so colours are comparable across states.
+// AQI uses the official cut-offs instead (hour means are decimals, so 0–50 ends at 50.5).
+const BREAKS = { AQI: [50.5, 100.5, 150.5, 200.5, 300.5] };
+for (const p of Object.keys(POL)) {
+  if (p === 'AQI') continue;
+  const vals = [];
+  for (const s of D.stations) for (const dt of ['WD', 'WE'])
+    for (const [v] of s.profile[`${dt}_${p}`]) if (v !== null) vals.push(v);
+  vals.sort((a, b) => a - b);
+  BREAKS[p] = [0.2, 0.4, 0.6, 0.8].map(q => Math.round(vals[Math.floor(q * (vals.length - 1))] * 10) / 10);
+}
+const colorFor = v => {
+  if (v === null || v === undefined) return 'var(--missing)';
+  const b = BREAKS[state.pol]; let i = 0; while (i < b.length && v >= b[i]) i++; return rampFor(state.pol)[i];
+};
+const colorExpr = () => { const r = rampFor(state.pol);
+  return ['case', ['==', ['get', 'v'], null], '#bdbdbd', ['step', ['get', 'v'], r[0], ...BREAKS[state.pol].flatMap((b, i) => [b, r[i + 1]])]]; };
+const withUnit = v => POL[state.pol].unit ? `${v} ${POL[state.pol].unit}` : `${v}`;
+
+const valueAt = (st, dt = state.dt, pol = state.pol, h = state.hour) => st.profile[`${dt}_${pol}`][h];
+const byName = Object.fromEntries(D.stations.map(s => [s.name, s]));
+const fmt = v => v === null ? L('無資料', 'no data') : v.toFixed(1);
+const hh = h => String(h).padStart(2, '0') + ':00';
+const cityMean = (dt, pol, h) => {
+  const v = D.stations.map(s => valueAt(s, dt, pol, h)[0]).filter(x => x !== null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+
+function stationsGeo() {
+  return { type: 'FeatureCollection', features: D.stations.map(s => {
+    const [v, n] = valueAt(s);
+    return { type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+      properties: { name: PN(s.name), key: s.name, type: s.type, v, n, traffic: s.type === '交通測站' } };
+  }) };
+}
+const stationLabelExpr = () => ['concat', ['get', 'name'], '\n', ['case', ['==', ['get', 'v'], null], fmt(null), ['to-string', ['/', ['round', ['*', ['get', 'v'], 10]], 10]]]];
+function venuesGeo() {
+  return { type: 'FeatureCollection', features: D.venues.features.map(f => {
+    const [v] = valueAt(byName[f.properties.nearest]);
+    return { ...f, properties: { ...f.properties, v, far: f.properties.nearest_km > FAR_KM } };
+  }) };
+}
+
+// ---- Runner's own route: nearest-station attribution by length (no interpolation) ----
+const distKm = (a, b) => {
+  const r = Math.PI / 180, dl = (b[1] - a[1]) * r, dn = (b[0] - a[0]) * r;
+  const q = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dn / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(q), Math.sqrt(1 - q));
+};
+const nearestStation = pt => {
+  let best = null;
+  for (const s of D.stations) { const d = distKm(pt, [s.lon, s.lat]); if (!best || d < best.d) best = { name: s.name, d }; }
+  return best;
+};
+function analyzeRoute() {
+  const r = state.route;
+  const pieces = [], share = {}; let total = 0, farKm = 0, cur = null;
+  for (let i = 1; i < r.length; i++) {
+    const a = r[i - 1], b = r[i];
+    if (!a || !b) { cur = null; continue; }        // break: never connect across a gap
+    const segKm = distKm(a, b), n = Math.max(1, Math.ceil(segKm * 1000 / SAMPLE_M));
+    for (let k = 0; k < n; k++) {
+      const p0 = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
+      const p1 = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n];
+      const mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+      const ns = nearestStation(mid), len = segKm / n, far = ns.d > FAR_KM;
+      share[ns.name] = (share[ns.name] || 0) + len; total += len; if (far) farKm += len;
+      if (cur && cur.station === ns.name && cur.far === far) cur.coords.push(p1);
+      else { cur = { station: ns.name, far, coords: [p0, p1] }; pieces.push(cur); }
+    }
+  }
+  RA = total > 0 ? { pieces, share, total, farKm } : null;
+}
+// length-weighted mean of the nearest-station values; stations with no value at that hour are left out
+function routeValue(dt, pol, h) {
+  if (!RA) return null;
+  let s = 0, w = 0;
+  for (const [name, km] of Object.entries(RA.share)) { const v = valueAt(byName[name], dt, pol, h)[0]; if (v !== null) { s += v * km; w += km; } }
+  return w ? s / w : null;
+}
+function routeGeo() {
+  const pieces = RA ? RA.pieces.map(p => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: p.coords },
+    properties: { station: p.station, far: p.far, v: valueAt(byName[p.station])[0] } })) : [];
+  // vertex dots only for hand-drawn routes; a GPX track has hundreds of points
+  const pts = state.routeMeta ? [] : state.route.filter(Boolean).map((c, i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: c }, properties: { i } }));
+  return { lines: { type: 'FeatureCollection', features: pieces }, pts: { type: 'FeatureCollection', features: pts } };
+}
+function saveRoute() { try { localStorage.setItem(ROUTE_KEY, JSON.stringify({ route: state.route, meta: state.routeMeta })); } catch (e) {} }
+function loadRoute() {
+  try {
+    let saved = JSON.parse(localStorage.getItem(ROUTE_KEY) || '[]');
+    if (Array.isArray(saved)) saved = { route: saved, meta: null };     // older format: plain array
+    const ok = p => p === null || (Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
+    if (Array.isArray(saved.route) && saved.route.every(ok)) { state.route = saved.route; state.routeMeta = saved.meta || null; }
+  } catch (e) {}
+}
+
+// ---- GPX import: track/route points only; time is used just to show when the run started ----
+function parseGpx(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error(L('不是有效的 XML／GPX 檔', 'not a valid XML / GPX file'));
+  const toPt = el => [parseFloat(el.getAttribute('lon')), parseFloat(el.getAttribute('lat'))];
+  let segs = [...doc.getElementsByTagName('trkseg')].map(s => [...s.getElementsByTagName('trkpt')]);
+  const isTrack = segs.some(s => s.length);    // planned routes (rtept) are sparse by design: no gap splitting
+  if (!isTrack) segs = [...doc.getElementsByTagName('rte')].map(r => [...r.getElementsByTagName('rtept')]);
+  segs = segs.filter(s => s.length);
+  if (!segs.length) throw new Error(L('檔案裡找不到 trkpt 或 rtept 軌跡點', 'no trkpt or rtept points in the file'));
+  const firstTime = doc.querySelector('trkpt > time, rtept > time');
+  const raw = segs.reduce((n, s) => n + s.length, 0);
+  // split further wherever consecutive points jump more than GAP_M (signal loss)
+  const parts = [];
+  for (const s of segs) {
+    let cur = [];
+    for (const el of s) {
+      const p = toPt(el);
+      if (!p.every(Number.isFinite)) continue;
+      if (isTrack && cur.length && distKm(cur[cur.length - 1], p) * 1000 > GAP_M) { parts.push(cur); cur = []; }
+      cur.push(p);
+    }
+    if (cur.length) parts.push(cur);
+  }
+  return { parts, raw, start: firstTime ? new Date(firstTime.textContent.trim()) : null };
+}
+// drop the first / last TRIM_M metres of the whole track
+function trimTrack(parts, m) {
+  // remove the first m metres along the track, whole parts included if shorter
+  const trimFront = ps => {
+    const out = ps.map(p => p.slice()); let left = m / 1000;
+    while (out.length && left > 0) {
+      const p = out[0]; let i = 1;
+      for (; i < p.length && left > 0; i++) left -= distKm(p[i - 1], p[i]);
+      if (left > 0 || i >= p.length) out.shift(); else out[0] = p.slice(i - 1);
+    }
+    return out;
+  };
+  const rev = ps => ps.map(p => p.slice().reverse()).reverse();
+  return rev(trimFront(rev(trimFront(parts)))).filter(p => p.length >= 2);
+}
+// thin points closer than 15 m so the line stays light
+const thin = pts => {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) if (distKm(out[out.length - 1], pts[i]) * 1000 >= 15) out.push(pts[i]);
+  out.push(pts[pts.length - 1]);
+  return out;
+};
+
+async function importGpx(file) {
+  try {
+    const g = parseGpx(await file.text());
+    const trim = document.getElementById('trimEnds').checked;
+    let parts = trim ? trimTrack(g.parts, TRIM_M) : g.parts.filter(p => p.length >= 2);
+    if (!parts.length) throw new Error(L('軌跡太短（隱藏起終點後沒有剩下路段）', 'track too short (nothing left after hiding both ends)'));
+    const outside = parts.flat().filter(([x, y]) => x < 121.4 || x > 121.7 || y < 24.9 || y > 25.25).length;
+    parts = parts.map(thin);
+    state.route = parts.flatMap((p, i) => i ? [null, ...p] : p);
+    state.routeMeta = { name: file.name, raw: g.raw, kept: state.route.filter(Boolean).length, parts: parts.length,
+      trimmed: trim, outside, start: g.start && !isNaN(g.start) ? g.start.toISOString() : null };
+    state.station = null; setDrawing(false); routeChanged();
+    const b = new maplibregl.LngLatBounds(); state.route.filter(Boolean).forEach(p => b.extend(p));
+    map.fitBounds(b, { padding: 60, maxZoom: 15, duration: 0 });
+  } catch (e) {
+    document.getElementById('routeInfo').innerHTML = `<span class="warn">${L('GPX 匯入失敗：', 'GPX import failed: ')}${e.message}</span>`;
+  }
+}
+// GPX time is UTC; show it in Taipei time
+const taipeiHour = iso => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+const taipeiDayType = iso => ['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', weekday: 'short' }).format(new Date(iso))) ? 'WE' : 'WD';
+const taipeiText = iso => new Intl.DateTimeFormat(L('zh-TW', 'en-GB'), { timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }).format(new Date(iso));
+function routeChanged() { analyzeRoute(); state.focus = state.route.length ? 'route' : (state.myLoc ? 'loc' : null); saveRoute(); refreshRoute(); renderPanel(); }
+
+// ---- Estimated surface: inverse-distance weighting (power 2) of the 12 stations on a ~250 m grid,
+// clipped to Taipei. It is an estimate between stations, not a measurement; cells farther than
+// SURF_FAR_KM from every station are drawn fainter.
+const CELL_DX = 0.0025, CELL_DY = 0.00225, SURF_FAR_KM = 3;
+const inRing = (pt, ring) => {
+  let c = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+const TOWNS = topojson.feature(window.TAIPEI_TOWNS, window.TAIPEI_TOWNS.objects.map);
+const inTaipei = pt => TOWNS.features.some(f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)
+  .some(p => inRing(pt, p[0]) && !p.slice(1).some(h => inRing(pt, h))));
+const SURF = (() => {
+  const feats = [], cells = [];
+  for (let x = 121.457; x < 121.666; x += CELL_DX) for (let y = 24.96; y < 25.21; y += CELL_DY) {
+    const c = [x + CELL_DX / 2, y + CELL_DY / 2];
+    if (!inTaipei(c)) continue;
+    const d = D.stations.map(s => Math.max(distKm(c, [s.lon, s.lat]), 0.05));
+    const near = Math.min(...d);
+    cells.push({ w: d.map(k => 1 / (k * k)) });
+    feats.push({ type: 'Feature', properties: { v: null, near_km: +near.toFixed(2), far: near > SURF_FAR_KM },
+      geometry: { type: 'Polygon', coordinates: [[[x, y], [x + CELL_DX, y], [x + CELL_DX, y + CELL_DY], [x, y + CELL_DY], [x, y]]] } });
+  }
+  return { fc: { type: 'FeatureCollection', features: feats }, cells };
+})();
+function surfaceGeo() {
+  const vals = D.stations.map(s => valueAt(s)[0]);
+  SURF.cells.forEach((c, i) => {
+    let s = 0, w = 0;
+    vals.forEach((v, k) => { if (v !== null) { s += c.w[k] * v; w += c.w[k]; } });   // stations without a value are left out
+    SURF.fc.features[i].properties.v = w ? +(s / w).toFixed(1) : null;
+  });
+  return SURF.fc;
+}
+
+// ---- Points of interest: vendor zones (with opening hours), markets, factories ----
+const P = window.POI;
+const NEAR_M = 100;                     // "near the route" buffer
+// one category, one colour; navy/grey so they never read as an AQI or pollutant class
+const POI_COLOR = { vendor: '#23395d', market: '#23395d', factory: '#6b6b6b' };
+const poiOn = { shop: true, closed: false, factory: false, mrt: false, vd: false, walk: false, park: false, tree: false };   // 商圈市集 = vendor zones + markets
+
+// ---- Sidewalks along a route: share of the route with a sidewalk polygon within WALK_NEAR_M ----
+const WALK_MINZOOM = 14, WALK_NEAR_M = 20, WALK_CELL = 0.002;     // grid cell ≈ 200 m
+let walkIndex = null;
+function buildWalkIndex() {        // bbox grid over both sidewalk kinds, built the first time a route needs it
+  walkIndex = new Map();
+  const add = (f, kind) => {
+    const ring = f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0];
+    let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+    for (const [x, y] of ring) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (let gx = Math.floor(x0 / WALK_CELL); gx <= Math.floor(x1 / WALK_CELL); gx++)
+      for (let gy = Math.floor(y0 / WALK_CELL); gy <= Math.floor(y1 / WALK_CELL); gy++) {
+        const k = gx + ',' + gy; if (!walkIndex.has(k)) walkIndex.set(k, []); walkIndex.get(k).push({ ring, kind, x0, y0, x1, y1 });
+      }
+  };
+  for (const f of window.SIDEWALK.features) add(f, 's');
+  for (const f of window.MARKED.features) add(f, 'm');
+}
+function nearestWalkKind(pt) {      // 's' / 'm' if a sidewalk is inside or within WALK_NEAR_M, else null
+  const kx = 111320 * Math.cos(pt[1] * Math.PI / 180), ky = 110540, gx = Math.floor(pt[0] / WALK_CELL), gy = Math.floor(pt[1] / WALK_CELL);
+  let found = null;
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const c of walkIndex.get((gx + dx) + ',' + (gy + dy)) || []) {
+    if (found === 's') return 's';
+    if (found === 'm' && c.kind === 'm') continue;
+    // bounding-box pre-check: most polygons in the 3x3 cells are far more than WALK_NEAR_M away
+    const ox = pt[0] < c.x0 ? (c.x0 - pt[0]) * kx : pt[0] > c.x1 ? (pt[0] - c.x1) * kx : 0;
+    const oy = pt[1] < c.y0 ? (c.y0 - pt[1]) * ky : pt[1] > c.y1 ? (pt[1] - c.y1) * ky : 0;
+    if (ox > WALK_NEAR_M || oy > WALK_NEAR_M) continue;
+    let hit = inRing(pt, c.ring);
+    for (let i = 1; !hit && i < c.ring.length; i++) {
+      const ax = (c.ring[i - 1][0] - pt[0]) * kx, ay = (c.ring[i - 1][1] - pt[1]) * ky, bx = (c.ring[i][0] - pt[0]) * kx, by = (c.ring[i][1] - pt[1]) * ky;
+      const ex = bx - ax, ey = by - ay, L = ex * ex + ey * ey, t = L ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / L)) : 0;
+      if (Math.hypot(ax + t * ex, ay + t * ey) <= WALK_NEAR_M) hit = true;
+    }
+    if (hit) found = c.kind === 's' ? 's' : (found || 'm');
+  }
+  return found;
+}
+function routeWalkShare() {          // sample the route every 25 m
+  if (!RA) return null;
+  if (!walkIndex) buildWalkIndex();
+  const r = state.route; let n = 0, s = 0, m = 0;
+  for (let i = 1; i < r.length; i++) {
+    const a = r[i - 1], b = r[i]; if (!a || !b) continue;
+    const k = Math.max(1, Math.round(distKm(a, b) * 1000 / 25));
+    for (let j = 0; j < k; j++) { const p = [a[0] + (b[0] - a[0]) * (j + 0.5) / k, a[1] + (b[1] - a[1]) * (j + 0.5) / k], w = nearestWalkKind(p); n++; if (w === 's') s++; else if (w === 'm') m++; }
+  }
+  return n ? { s: s / n, m: m / n, none: (n - s - m) / n } : null;
+}
+
+// ---- Car flow: vehicle-detector volume per hour (weekday / weekend means, 2026-09-17..30, TDX history) ----
+const V = window.VD, VD_COLOR = '#8a6d3b', VD_NEAR_M = 150;
+const vdAt = (s, dt = state.dt, h = state.hour) => { const v = s.profile[dt][h]; return v ? { vol: v[0], n: v[1] } : null; };
+// Roads are coloured Google-traffic style: green (few vehicles) -> dark red (many). These hues overlap the AQI
+// scale, so the AQI estimated surface is hidden while this layer is on (see refreshMap) and the legend says so.
+// Only the ~250 m of road around each detector is coloured; other roads have no measurement.
+const VR = window.VD_ROADS.lines;
+const VD_RAMP = ['#3fae6a', '#a9c94a', '#f2b33d', '#e5533b', '#8e1c1c'];
+const VD_BREAKS = (() => {      // quintiles of every detector-hour mean, fixed for all hours and day types
+  const v = V.vds.flatMap(s => ['WD', 'WE'].flatMap(dt => s.profile[dt].filter(Boolean).map(x => x[0]))).sort((a, b) => a - b);
+  return [0.2, 0.4, 0.6, 0.8].map(q => Math.round(v[Math.floor(q * (v.length - 1))] / 10) * 10);
+})();
+const vdColorExpr = ['step', ['get', 'vol'], VD_RAMP[0], ...VD_BREAKS.flatMap((b, i) => [b, VD_RAMP[i + 1]])];
+function vdGeo() {
+  const empty = { type: 'FeatureCollection', features: [] };
+  if (!poiOn.vd) return { roads: empty, pts: empty };
+  const roads = [], pts = [];
+  for (const s of V.vds) {
+    // one rule on the map: coloured = measured this hour; anything without a valid value is simply not drawn
+    const f = vdAt(s); if (!f) continue;
+    const props = { id: s.id, vol: f.vol };
+    if (VR[s.id]) roads.push({ type: 'Feature', geometry: { type: 'MultiLineString', coordinates: VR[s.id] }, properties: props });
+    else pts.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] }, properties: props });   // no same-name road found
+  }
+  roads.sort((a, b) => a.properties.vol - b.properties.vol);          // busier stretches drawn on top
+  return { roads: { type: 'FeatureCollection', features: roads }, pts: { type: 'FeatureCollection', features: pts } };
+}
+function vdPopup(id, lngLat) {
+  const s = V.vds.find(x => x.id === id), f = vdAt(s);
+  new maplibregl.Popup({ offset: 8 }).setLngLat(lngLat).setHTML(`<div class="pop"><h3>${s.road}</h3>
+    <div class="muted">${L('車輛偵測器', 'Vehicle detector')} ${s.id}${s.section ? `｜${s.section}` : ''}</div>
+    <div style="margin-top:4px">${DT(state.dt)} ${hh(state.hour)}${L('：', ': ')}${f ? L(`約 <b>${f.vol.toLocaleString()}</b> 輛／小時`, `about <b>${f.vol.toLocaleString()}</b> vehicles/h`) : `<b>${L('此時段沒有有效資料', 'no valid data for this hour')}</b>`}</div>
+    <div class="muted">${V.meta.period.join('–')}${f ? L(` 中有效的 ${f.n} 天平均`, `, mean of ${f.n} valid days`) : ''}${L('；各車道、各車種、雙向合計。', '; all lanes, vehicle types and both directions. ')}${VR[s.id] ? L('上色範圍＝偵測器前後約 250 m 的同名道路。', 'Coloured stretch = the same road about 250 m either side of the detector.') : L('找不到同名道路，以點表示。', 'No matching road found, so it is shown as a point.')}</div></div>`).addTo(map);
+}
+const vdTotalNow = () => V.vds.reduce((n, s) => n + (vdAt(s)?.vol || 0), 0);
+
+// ---- People flow: MRT entries + exits per station and hour (weekday / weekend means, 2026-09-17..30) ----
+const M = window.MRT, MRT_COLOR = '#3b6ea8', MRT_NEAR_M = 300;
+const mrtAt = (s, dt = state.dt, h = state.hour) => { const v = s.profile[dt][h]; return v ? { in: v[0], out: v[1], total: v[0] + v[1] } : null; };
+// one fixed size scale for every hour and day type, so circle sizes are comparable across the slider
+const MRT_MAX = Math.max(...M.stations.flatMap(s => ['WD', 'WE'].flatMap(dt => s.profile[dt].filter(Boolean).map(v => v[0] + v[1]))));
+// Halo radius in metres: 250 m for a quiet station up to 1,000 m for the busiest station-hour (area ∝ people);
+// busier halos are also deeper (k = share of the busiest station-hour, square-rooted)
+function mrtGeo() {
+  if (!poiOn.mrt) return { type: 'FeatureCollection', features: [] };
+  return { type: 'FeatureCollection', features: M.stations.map(s => { const f = mrtAt(s);
+    return f && { type: 'Feature', geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+      properties: { name: s.name, total: f.total, k: Math.sqrt(f.total / MRT_MAX), r: 250 + 750 * Math.sqrt(f.total / MRT_MAX) } }; }).filter(Boolean) };
+}
+// metres -> pixels at Taipei's latitude: px = m * 2^zoom / 141,876, written as an exponential zoom curve
+const haloRadius = k => ['interpolate', ['exponential', 2], ['zoom'], 10, ['*', ['get', 'r'], 0.00722 * k], 16, ['*', ['get', 'r'], 0.462 * k]];
+const mrtTotalNow = () => M.stations.reduce((n, s) => n + (mrtAt(s)?.total || 0), 0);
+
+// ---- MRT origin -> destination flows: curved arcs with dots travelling from origin to destination ----
+// Arcs join the two stations; they are not the track the trains run on.
+const OD = window.MRT_OD, MRT_BY = Object.fromEntries(M.stations.map(s => [s.name, s]));
+const OD_MAX = Math.max(...Object.values(OD.flows).flatMap(g => g.map(f => f[2])));
+const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;
+poiOn.flow = false;
+let flowArcs = [], flowPaused = false;
+const FLOW_SHOW = 80;                   // draw the busiest 80 pairs (data keeps 150) so the map stays readable
+// share of the hour's trips carried by the pairs actually drawn
+const flowShare = () => { const g = OD.flows[`${state.dt}_${state.hour}`] || [], all = g.reduce((n, f) => n + f[2], 0);
+  return all ? OD.cover[`${state.dt}_${state.hour}`] * g.slice(0, FLOW_SHOW).reduce((n, f) => n + f[2], 0) / all : 0; };
+function arcPoints(a, b, n = 28) {
+  // quadratic Bezier bulging to the right of the direction of travel, so A->B and B->A stay apart
+  const [x1, y1] = a, [x2, y2] = b, dx = x2 - x1, dy = y2 - y1, k = 0.2;
+  const cx = (x1 + x2) / 2 + dy * k, cy = (y1 + y2) / 2 - dx * k, pts = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; pts.push([u * u * x1 + 2 * u * t * cx + t * t * x2, u * u * y1 + 2 * u * t * cy + t * t * y2]); }
+  return pts;
+}
+function buildFlows() {
+  flowArcs = [];
+  if (!poiOn.flow) return;
+  for (const [o, d, mean] of (OD.flows[`${state.dt}_${state.hour}`] || []).slice(0, FLOW_SHOW)) {
+    const a = MRT_BY[o], b = MRT_BY[d]; if (!a || !b) continue;
+    const pts = arcPoints([a.lon, a.lat], [b.lon, b.lat]), km = distKm([a.lon, a.lat], [b.lon, b.lat]);
+    flowArcs.push({ o, d, mean, pts, dur: Math.min(9, Math.max(2.5, km / 1.2)), k: 1 + Math.round(3 * Math.sqrt(mean / OD_MAX)) });
+  }
+}
+const flowLinesGeo = () => ({ type: 'FeatureCollection', features: flowArcs.map(f => ({ type: 'Feature',
+  geometry: { type: 'LineString', coordinates: f.pts }, properties: { o: f.o, d: f.d, mean: f.mean } })) });
+function flowDotsGeo(tSec) {
+  const feats = [];
+  for (const f of flowArcs) for (let i = 0; i < f.k; i++) {
+    const p = REDUCED_MOTION ? 0.5 + 0.25 * i / f.k : ((tSec / f.dur) + i / f.k) % 1;   // still dots when motion is reduced
+    const x = p * (f.pts.length - 1), j = Math.floor(x), r = x - j, A = f.pts[j], B = f.pts[Math.min(j + 1, f.pts.length - 1)];
+    feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [A[0] + (B[0] - A[0]) * r, A[1] + (B[1] - A[1]) * r] }, properties: {} });
+  }
+  return { type: 'FeatureCollection', features: feats };
+}
+// Animation loop for the OD dots only (~30 fps); the station halos are static.
+// It stops when the flow layer is off, when paused, or when the page / map view is hidden.
+let flowRaf = null, flowLast = 0;
+function flowTick(ts) {
+  flowRaf = null;
+  if (!poiOn.flow || flowPaused || document.hidden || appEl.hidden || !map.getSource('mrt-dots')) return;
+  if (ts - flowLast > 33) { map.getSource('mrt-dots').setData(flowDotsGeo(ts / 1000)); flowLast = ts; }
+  flowRaf = requestAnimationFrame(flowTick);
+}
+function refreshFlows() {
+  if (!map.getSource('mrt-flow')) return;
+  buildFlows();
+  map.getSource('mrt-flow').setData(flowLinesGeo());
+  map.getSource('mrt-dots').setData(flowDotsGeo(performance.now() / 1000));
+  document.getElementById('flowPause').hidden = !poiOn.flow || REDUCED_MOTION;
+  document.getElementById('nFlow').textContent = !poiOn.flow ? '' : flowArcs.length
+    ? L(`顯示人次最多的前 ${flowArcs.length} 組起訖，約佔該時段 ${Math.round(flowShare() * 100)}% 人次。弧線只連接起訖站，不是實際路線。`,
+        `Top ${flowArcs.length} origin–destination pairs, about ${Math.round(flowShare() * 100)}% of this hour's trips. Arcs only join the two stations; they are not the actual route.`)
+    : L('這個時段沒有捷運營運資料。', 'No MRT service data for this hour.');
+  if (poiOn.flow && !flowPaused && !REDUCED_MOTION && !flowRaf) flowRaf = requestAnimationFrame(flowTick);
+}
+// '六日' = weekends only; '每日' and '日' are treated as every day (the source does not define '日')
+function vendorOpen(v, dt = state.dt, h = state.hour) {
+  if (v.days === '六日' && dt !== 'WE') return false;
+  const sh = parseInt(v.start, 10); let eh = parseInt(v.end, 10); if (eh === 0) eh = 24;
+  return sh < eh ? (h >= sh && h < eh) : (h >= sh || h < eh);   // e.g. 15:00–09:00 runs overnight
+}
+function poiGeo() {
+  const pt = (o, kind, extra = {}) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lon, o.lat] }, properties: { kind, name: o.name, ...extra } });
+  const feats = [];
+  if (poiOn.shop) {
+    for (const v of P.vendors) { const open = vendorOpen(v); if (open || poiOn.closed) feats.push(pt(v, 'vendor', { open })); }
+    for (const m of P.markets) feats.push(pt(m, 'market', { open: true }));
+  }
+  if (poiOn.factory) for (const f of P.factories) feats.push(pt(f, 'factory', { open: true }));
+  return { type: 'FeatureCollection', features: feats };
+}
+// metres from a point to the nearest route segment (local equirectangular; fine at city scale)
+function distToRouteM(p) {
+  const r = state.route, kx = 111320 * Math.cos(p[1] * Math.PI / 180), ky = 110540;
+  let best = Infinity;
+  for (let i = 1; i < r.length; i++) {
+    const a = r[i - 1], b = r[i]; if (!a || !b) continue;
+    const ax = (a[0] - p[0]) * kx, ay = (a[1] - p[1]) * ky, bx = (b[0] - p[0]) * kx, by = (b[1] - p[1]) * ky;
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+function nearRoute() {
+  if (!RA) return null;
+  const near = arr => arr.filter(o => distToRouteM([o.lon, o.lat]) <= NEAR_M);
+  return { vendors: near(P.vendors), markets: near(P.markets), factories: near(P.factories),
+    mrt: M.stations.filter(s => distToRouteM([s.lon, s.lat]) <= MRT_NEAR_M),
+    vd: V.vds.filter(s => distToRouteM([s.lon, s.lat]) <= VD_NEAR_M) };
+}
+
+// Value at any point, the same inverse-distance weighting as the estimated surface (an estimate, not a reading)
+function idwAt(pt, dt, pol, h) {
+  let s = 0, w = 0;
+  for (const st of D.stations) {
+    const v = valueAt(st, dt, pol, h)[0]; if (v === null) continue;
+    const d = Math.max(distKm(pt, [st.lon, st.lat]), 0.05), k = 1 / (d * d); s += k * v; w += k;
+  }
+  return w ? s / w : null;
+}
+
+// What the tip card, chart and time-bar colours describe:
+// a clicked station > whichever of my location / my route was set last > the other one > the 12-station mean
+function subject() {
+  if (state.station) { const s = byName[state.station]; return { kind: 'station', name: PN(s.name), key: s.name, series: (dt, pol, h) => valueAt(s, dt, pol, h)[0] }; }
+  if (state.focus === 'loc' && state.myLoc) return { kind: 'loc', name: PN(state.myLocName), series: (dt, pol, h) => idwAt(state.myLoc, dt, pol, h) };
+  if (RA) return { kind: 'route', name: PN('我的路線'), series: routeValue };
+  if (state.myLoc) return { kind: 'loc', name: PN(state.myLocName), series: (dt, pol, h) => idwAt(state.myLoc, dt, pol, h) };
+  return { kind: 'city', name: PN('12 站平均'), series: cityMean };
+}
+
+// ---- Time bar: one cell per hour for the current subject, coloured RELATIVE to that place's own day ----
+// Hourly AQI means sit almost entirely in one official class (普通), so official colours would show no
+// difference; thirds of the day's values (better / middle / worse) make good hours stand out. Dots = 3 best hours in 05–22.
+const TIER = [{ c: '#4fae7a', get n() { return L('較佳', 'better'); } }, { c: '#dcdad4', get n() { return L('普通', 'middle'); } }, { c: '#e0705f', get n() { return L('較差', 'worse'); } }];
+function renderBest() {
+  const sub = subject(), vals = [...Array(24).keys()].map(h => sub.series(state.dt, state.pol, h));
+  const sorted = vals.filter(v => v !== null).sort((a, b) => a - b);
+  const q1 = sorted[Math.floor(sorted.length / 3)], q2 = sorted[Math.floor(sorted.length * 2 / 3)];
+  const tier = v => v === null ? null : v < q1 ? 0 : v < q2 ? 1 : 2;
+  const run = vals.map((v, h) => ({ v, h })).filter(o => o.h >= 5 && o.h <= 22 && o.v !== null).sort((a, b) => a.v - b.v);
+  const best = run.slice(0, 3).map(o => o.h);
+  const cls = v => state.pol === 'AQI' && v !== null ? `${L('，', ', ')}${AQI_NAMES[BREAKS.AQI.filter(x => v >= x).length]}` : '';
+  const dayT = t => L(`（當天${TIER[t].n}）`, ` (${TIER[t].n} for this day)`);
+  document.getElementById('bestStrip').innerHTML = vals.map((v, h) => { const t = tier(v);
+    return `<button data-h="${h}" class="${h === state.hour ? 'now ' : ''}${best.includes(h) ? 'best ' : ''}${v === null ? 'na' : ''}"
+      style="${v === null ? '' : `background:${TIER[t].c}`}" title="${hh(h)}　${v === null ? fmt(null) : `${withUnit(v.toFixed(state.pol === 'AQI' ? 0 : 1))}${cls(v)}${dayT(t)}${best.includes(h) ? L('・● 05–22 時最低的 3 個時段之一', ' · ● one of the 3 lowest hours in 05–22') : ''}`}"
+      aria-label="${hh(h)} ${v === null ? fmt(null) : `${v.toFixed(1)} ${dayT(t)}`}"></button>`; }).join('');
+  const who = sub.kind === 'loc' ? L(`${sub.name}（推估）`, `${sub.name} (estimate)`) : sub.name;
+  const hrs = best.sort((a, b) => a - b).map(h => `<b>${String(h).padStart(2, '0')}</b>`).join(L('、', ', '));
+  const pol = POL[state.pol].label.split(' ')[0];
+  document.getElementById('bestHead').innerHTML = best.length
+    ? L(`依<b>${who}</b>：${pol}較低的時段 ${hrs} 時
+       <span style="white-space:nowrap">（色格上方 <b style="font-size:10px">●</b>＝這 3 個時段；<span style="color:${TIER[0].c}">■</span>當天較佳 <span style="color:#b9b6ae">■</span>普通 <span style="color:${TIER[2].c}">■</span>較差，非 AQI 等級）</span>`,
+        `For <b>${who}</b>: lowest ${pol} at ${hrs}:00
+       <span>(<b style="font-size:10px">●</b> above a cell = these 3 hours; <span style="color:${TIER[0].c}">■</span>better <span style="color:#b9b6ae">■</span>middle <span style="color:${TIER[2].c}">■</span>worse for this day, not AQI levels)</span>`)
+    : L(`依${who}：沒有可比較的資料`, `For ${who}: no data to compare`);
+}
+document.getElementById('bestStrip').onclick = e => { const h = e.target.dataset.h; if (h !== undefined) setHour(+h); };
+
+// ---- My location: browser GPS or a district centre; kept in memory only, never stored or sent ----
+let locMarker = null;
+const DISTRICTS = TOWNS.features.map(f => {
+  const ring = (f.geometry.type === 'Polygon' ? f.geometry.coordinates : [...f.geometry.coordinates].sort((a, b) => b[0].length - a[0].length)[0])[0];
+  return { name: f.properties.name, c: [ring.reduce((n, p) => n + p[0], 0) / ring.length, ring.reduce((n, p) => n + p[1], 0) / ring.length] };
+}).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+function setMyLoc(pt, name, how, stay) {
+  state.myLoc = pt; state.myLocName = name; state.myLocHow = how; state.focus = pt ? 'loc' : (RA ? 'route' : null);
+  if (pt) state.station = null;                    // the time bar should now describe this place
+  if (locMarker) locMarker.remove();
+  if (pt) {
+    const el = document.createElement('div'); el.className = 'locMark'; el.title = L('我的位置（可拖曳）', 'My location (draggable)');
+    const lbl = document.createElement('span'); lbl.className = 'mkLbl'; lbl.textContent = L('起點', 'Start'); el.appendChild(lbl);
+    locMarker = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(pt).addTo(map);
+    locMarker.on('dragend', () => { const l = locMarker.getLngLat(), p = [+l.lng.toFixed(6), +l.lat.toFixed(6)];
+      if (inTaipei(p)) setMyLoc(p, '地圖上的位置', ['拖曳設定', 'dragged'], true); else locMarker.setLngLat(state.myLoc); });
+    if (!stay) map.easeTo({ center: pt, zoom: Math.max(map.getZoom(), 13), duration: 600 });
+  } else locMarker = null;
+  document.getElementById('locClear').hidden = !pt;
+  renderLocInfo();
+  if (typeof renderPlan === 'function') { PLAN.res = null; refreshPlan(); renderPlan(); warmAround(pt); }   // the old plan started somewhere else; pre-analyse nearby edges
+  renderPanel();
+}
+
+// short value in the start row; the time bar and the tiles say the rest. `how` is a [中文, English] pair.
+function renderLocInfo() {
+  const how = state.myLocHow, h = Array.isArray(how) ? L(how[0], how[1]) : how;
+  document.getElementById('locInfo').textContent = !state.myLoc ? L('尚未設定', 'Not set') : L(`${PN(state.myLocName)}（${h}）`, `${PN(state.myLocName)} (${h})`);
+  if (locMarker) { const el = locMarker.getElement(); el.title = L('我的位置（可拖曳）', 'My location (draggable)'); el.querySelector('.mkLbl').textContent = L('起點', 'Start'); }
+}
+
+// ---- Map ----
+const map = new maplibregl.Map({
+  container: 'map',
+  style: 'https://tiles.openfreemap.org/styles/positron',
+  bounds: [[121.48, 24.98], [121.62, 25.12]],   // stations + running venues
+  fitBoundsOptions: { padding: 30 },
+  attributionControl: { compact: false },
+  preserveDrawingBuffer: true            // lets screenshots / print capture the map canvas
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');   // top-right holds the legend
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+
+map.on('load', () => {
+  map.addSource('surface', { type: 'geojson', data: surfaceGeo() });
+  map.addLayer({ id: 'surface', type: 'fill', source: 'surface', layout: { visibility: state.surface ? 'visible' : 'none' },
+    // kept faint on purpose: it is background context, the stations and the route carry the data
+    paint: { 'fill-color': colorExpr(), 'fill-opacity': ['case', ['get', 'far'], 0.06, 0.2], 'fill-antialias': false } });
+  map.addSource('towns', { type: 'geojson', data: TOWNS });
+  map.addLayer({ id: 'towns-line', type: 'line', source: 'towns', paint: { 'line-color': '#c9a79e', 'line-width': 1, 'line-dasharray': [3, 2] } });
+  map.addLayer({ id: 'towns-label', type: 'symbol', source: 'towns',
+    layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Regular'] },
+    paint: { 'text-color': '#b08a80', 'text-halo-color': '#fff', 'text-halo-width': 1.2 } });
+
+  // parks and sidewalks sit low in the stack: context for runners, under every data layer
+  map.addSource('parks', { type: 'geojson', data: window.PARKS });
+  map.addLayer({ id: 'parks', type: 'fill', source: 'parks', layout: { visibility: 'none' },
+    paint: { 'fill-color': '#b7d7a8', 'fill-opacity': 0.5, 'fill-outline-color': '#7fae6f' } });
+  map.addSource('sidewalk', { type: 'geojson', data: window.SIDEWALK });
+  map.addSource('marked', { type: 'geojson', data: window.MARKED });
+  map.addLayer({ id: 'sidewalk', type: 'fill', source: 'sidewalk', minzoom: WALK_MINZOOM, layout: { visibility: 'none' },
+    paint: { 'fill-color': '#475569', 'fill-opacity': 0.75 } });
+  map.addLayer({ id: 'marked', type: 'fill', source: 'marked', minzoom: WALK_MINZOOM, layout: { visibility: 'none' },
+    paint: { 'fill-color': '#94a3b8', 'fill-opacity': 0.55 } });
+  map.addLayer({ id: 'marked-edge', type: 'line', source: 'marked', minzoom: WALK_MINZOOM, layout: { visibility: 'none' },
+    paint: { 'line-color': '#64748b', 'line-width': 1, 'line-dasharray': [2, 2] } });
+  map.on('click', 'sidewalk', e => {
+    if (busy() || map.queryRenderedFeatures(e.point, { layers: ['stations', 'poi', 'mrt', 'vd', 'vd-roads', 'route-line'] }).length) return;
+    const p = e.features[0].properties;
+    new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<div class="pop"><h3>${L('人行道（步道型）', 'Sidewalk (built)')}</h3>
+      <div>${p.name || ''}${p.start_road ? `｜${p.start_road}–${p.end_road}` : ''}</div>
+      ${p.width ? `<div>${L('寬約', 'About')} <b>${(+p.width).toFixed(1)}</b> m${L('', ' wide')}</div>` : ''}
+      <div class="muted">${L('臺北市人行道圖資（臺北城市儀表板 work_sidewalk），資料時間 ', 'Taipei sidewalk data (Taipei City Dashboard, work_sidewalk), as of ')}${(WALK_META.sidewalk_time || '').slice(0, 10)}${L('。', '.')}</div></div>`).addTo(map);
+  });
+  map.on('click', 'marked', e => {
+    if (busy() || map.queryRenderedFeatures(e.point, { layers: ['stations', 'poi', 'mrt', 'vd', 'vd-roads', 'route-line', 'sidewalk'] }).length) return;
+    const p = e.features[0].properties;
+    new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<div class="pop"><h3>${L('人行道（標線型）', 'Sidewalk (painted)')}</h3>
+      <div class="muted">${L('以地面標線劃設的行人空間，沒有實體高差。臺北市標線型人行道圖資（標線代碼 21；原始檔寬度欄幾乎全為 10，不像實際寬度，故不顯示）',
+        'Walking space marked with paint on the road, with no kerb. Taipei painted-sidewalk data (marking code 21; the width field is almost always 10, which does not look like a real width, so it is not shown)')}${p.stat ? L(`；狀態碼 ${p.stat}（官方未說明意義）`, `; status code ${p.stat} (meaning not documented)`) : ''}${L('。', '.')}</div></div>`).addTo(map);
+  });
+  map.on('click', 'parks', e => {
+    if (busy() || map.queryRenderedFeatures(e.point, { layers: ['stations', 'poi', 'mrt', 'vd', 'vd-roads', 'route-line', 'sidewalk', 'marked', 'venues-fill'] }).length) return;
+    const p = e.features[0].properties;
+    new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<div class="pop"><h3>${p.type || L('公園綠地', 'Park / green space')}</h3>
+      <div class="muted">${L('臺北市公園綠地（臺北城市儀表板 park_green_land），資料時間 ', 'Taipei parks and green space (Taipei City Dashboard, park_green_land), as of ')}${(WALK_META.park_time || '').slice(0, 10)}${L('。', '.')}</div></div>`).addTo(map);
+  });
+
+  map.addSource('venues', { type: 'geojson', data: venuesGeo() });
+  map.addLayer({ id: 'venues-fill', type: 'fill', source: 'venues', paint: { 'fill-color': colorExpr(), 'fill-opacity': 0.75 } });
+  map.addLayer({ id: 'venues-line', type: 'line', source: 'venues', filter: ['!', ['get', 'far']], paint: { 'line-color': '#7a2a20', 'line-width': 1.2 } });
+  map.addLayer({ id: 'venues-line-far', type: 'line', source: 'venues', filter: ['get', 'far'], paint: { 'line-color': '#7a2a20', 'line-width': 1.4, 'line-dasharray': [2, 2] } });
+
+  map.addSource('poi', { type: 'geojson', data: poiGeo() });
+  map.addLayer({ id: 'poi', type: 'circle', source: 'poi', paint: {
+    'circle-radius': ['interpolate', ['linear'], ['zoom'],             // zoom must be the top-level input
+      11, ['match', ['get', 'kind'], 'factory', 2.5, 3.5], 15, ['match', ['get', 'kind'], 'factory', 5, 7]],
+    'circle-color': ['case', ['get', 'open'], ['match', ['get', 'kind'], 'vendor', POI_COLOR.vendor, 'market', POI_COLOR.market, POI_COLOR.factory], '#ffffff'],
+    'circle-stroke-color': ['match', ['get', 'kind'], 'vendor', POI_COLOR.vendor, 'market', POI_COLOR.market, POI_COLOR.factory],
+    'circle-stroke-width': ['match', ['get', 'kind'], 'factory', 0.5, 1.5], 'circle-opacity': 0.9 } });
+
+  const vg = vdGeo();
+  map.addSource('vd-roads', { type: 'geojson', data: vg.roads });
+  map.addSource('vd', { type: 'geojson', data: vg.pts });
+  const roadW = k => ['interpolate', ['linear'], ['zoom'], 11, 3 * k, 14, 5 * k, 17, 9 * k];
+  map.addLayer({ id: 'vd-roads-casing', type: 'line', source: 'vd-roads',
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': roadW(1) } });
+  map.addLayer({ id: 'vd-roads', type: 'line', source: 'vd-roads',
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': vdColorExpr, 'line-width': roadW(0.72), 'line-opacity': 0.95 } });
+  map.addLayer({ id: 'vd', type: 'circle', source: 'vd', paint: {
+    'circle-radius': 5, 'circle-color': vdColorExpr, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 } });
+  for (const l of ['vd-roads', 'vd'])
+    map.on('click', l, e => {
+      if (busy() || map.queryRenderedFeatures(e.point, { layers: ['stations', 'poi', 'mrt'] }).length) return;
+      vdPopup(e.features[0].properties.id, e.lngLat);
+    });
+
+  map.addSource('mrt-flow', { type: 'geojson', data: flowLinesGeo() });
+  map.addSource('mrt-dots', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'mrt-flow', type: 'line', source: 'mrt-flow', layout: { 'line-cap': 'round' }, paint: {
+    'line-color': MRT_COLOR, 'line-opacity': 0.2,
+    'line-width': ['+', 0.6, ['*', 4, ['sqrt', ['/', ['get', 'mean'], OD_MAX]]]] } });
+  map.addLayer({ id: 'mrt-dots', type: 'circle', source: 'mrt-dots', paint: {
+    'circle-radius': 2.4, 'circle-color': MRT_COLOR, 'circle-opacity': 0.9, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 0.6 } });
+  map.on('click', 'mrt-flow', e => {
+    if (busy() || map.queryRenderedFeatures(e.point, { layers: ['stations', 'poi', 'mrt', 'vd', 'vd-roads'] }).length) return;
+    const p = e.features[0].properties;
+    new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<div class="pop"><h3>${p.o} → ${p.d}</h3>
+      <div>${DT(state.dt)} ${hh(state.hour)}${L('：約 ', ': about ')}<b>${Math.round(p.mean).toLocaleString()}</b> ${L('人次／小時', 'trips/h')}</div>
+      <div class="muted">${OD.meta.period.join('–')} ${L('平均。弧線只連接起訖站，不是實際搭乘路線。', 'mean. Arcs only join the two stations; they are not the route travelled.')}</div></div>`).addTo(map);
+  });
+
+  // people flow: a static soft glow around each station (no moving rings, so it does not pull the eye)
+  map.addSource('mrt', { type: 'geojson', data: mrtGeo() });
+  map.addLayer({ id: 'mrt', type: 'circle', source: 'mrt', paint: {
+    'circle-radius': haloRadius(1), 'circle-color': MRT_COLOR, 'circle-opacity': ['+', 0.18, ['*', 0.4, ['get', 'k']]], 'circle-blur': 0.7 } });
+  map.addLayer({ id: 'mrt-core', type: 'circle', source: 'mrt', paint: {
+    'circle-radius': 3, 'circle-color': MRT_COLOR, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 } });
+  map.on('click', 'mrt', e => {
+    if (busy() || map.queryRenderedFeatures(e.point, { layers: ['stations', 'poi'] }).length) return;
+    const s = M.stations.find(x => x.name === e.features[0].properties.name), f = mrtAt(s);
+    new maplibregl.Popup({ offset: 8 }).setLngLat([s.lon, s.lat]).setHTML(`<div class="pop"><h3>${L(`捷運${s.name}站`, `MRT ${s.name} Station`)}</h3>
+      <div class="muted">${DT(state.dt)} ${hh(state.hour)}｜${M.meta.period.join('–')}${L(`，${M.meta.days[state.dt]} 天平均`, `, mean of ${M.meta.days[state.dt]} days`)}</div>
+      <div style="margin-top:4px">${L('進站', 'In')} <b>${Math.round(f.in).toLocaleString()}</b>${L('、出站', ', out')} <b>${Math.round(f.out).toLocaleString()}</b> ${L('人次／小時', 'people/h')}</div>
+      ${s.parts.length > 1 ? `<div class="muted">${L('轉乘站：合計 ', 'Transfer station, total of ')}${s.parts.join('＋')}</div>` : ''}
+      <div class="muted">${L('人流是捷運刷卡進出站人次，不是街上的行人數。', 'Crowds = MRT gate entries and exits, not people on the street.')}</div></div>`).addTo(map);
+  });
+
+  map.addSource('stations', { type: 'geojson', data: stationsGeo() });
+  map.addLayer({ id: 'stations', type: 'circle', source: 'stations', paint: {
+    'circle-radius': 9, 'circle-color': colorExpr(),
+    'circle-stroke-color': ['case', ['get', 'traffic'], '#1f1f1f', '#ffffff'],
+    'circle-stroke-width': ['case', ['get', 'traffic'], 3, 2] } });
+  map.addLayer({ id: 'stations-label', type: 'symbol', source: 'stations',
+    layout: { 'text-field': stationLabelExpr(),
+      'text-size': 12, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-font': ['Noto Sans Regular'] },
+    paint: { 'text-color': '#1f1f1f', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
+
+  const rg = routeGeo();
+  map.addSource('route', { type: 'geojson', data: rg.lines });
+  map.addSource('route-pts', { type: 'geojson', data: rg.pts });
+  map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#1f1f1f', 'line-width': 8 } });
+  map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': colorExpr(), 'line-width': 5 } });
+  map.addLayer({ id: 'route-far', type: 'line', source: 'route', filter: ['get', 'far'],
+    paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [1, 2] } });
+  map.addLayer({ id: 'route-pts', type: 'circle', source: 'route-pts',
+    paint: { 'circle-radius': 4, 'circle-color': '#ffffff', 'circle-stroke-color': '#1f1f1f', 'circle-stroke-width': 2 } });
+
+  map.on('click', e => {
+    if (!state.drawing) return;
+    state.route.push([+e.lngLat.lng.toFixed(6), +e.lngLat.lat.toFixed(6)]);
+    routeChanged();
+  });
+  map.on('click', 'route-line', e => {
+    if (busy() || map.queryRenderedFeatures(e.point, { layers: ['poi', 'stations', 'vd', 'vd-roads', 'mrt', 'mrt-flow'] }).length) return;
+    const p = e.features[0].properties;
+    new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<div class="pop"><h3>${L('這一段', 'This stretch')}</h3>
+      <div>${L('最近測站：', 'Nearest station: ')}${PN(p.station)}</div><div>${hh(state.hour)} ${POL[state.pol].label}${L('：', ': ')}<b>${fmt(p.v === undefined ? null : p.v)}</b></div>
+      ${p.far ? `<div class="warn">${L(`距測站超過 ${FAR_KM} km，參考性低`, `More than ${FAR_KM} km from a station; low reliability`)}</div>` : ''}
+      <div class="muted">${L('路段顏色＝最近測站的值，不是沿線實測。', 'Colour = nearest station’s value, not measured along the route.')}</div></div>`).addTo(map);
+  });
+
+  map.on('click', 'stations', e => {
+    if (busy()) return;
+    const p = e.features[0].properties; const s = byName[p.key];
+    state.station = s.name; renderPanel();
+    new maplibregl.Popup({ offset: 14 }).setLngLat([s.lon, s.lat]).setHTML(stationPopup(s)).addTo(map);
+  });
+  map.on('click', 'poi', e => {
+    if (busy() || map.queryRenderedFeatures(e.point, { layers: ['stations'] }).length) return;
+    new maplibregl.Popup({ offset: 8 }).setLngLat(e.features[0].geometry.coordinates).setHTML(poiPopup(e.features[0].properties)).addTo(map);
+  });
+  map.on('click', 'surface', e => {
+    if (busy() || map.queryRenderedFeatures(e.point, { layers: ['stations', 'route-line', 'poi', 'venues-fill', 'vd', 'vd-roads', 'mrt', 'mrt-flow'] }).length) return;
+    const p = e.features[0].properties;
+    new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<div class="pop"><h3>${L('推估值', 'Estimate')} ${p.v === undefined || p.v === null ? fmt(null) : withUnit(p.v)}</h3>
+      <div class="muted">${DT(state.dt)} ${hh(state.hour)}｜${POL[state.pol].label}</div>
+      <div>${L(`離最近測站約 ${p.near_km} km`, `About ${p.near_km} km from the nearest station`)}${p.far ? `<span class="warn">${L(`（超過 ${SURF_FAR_KM} km，推估參考性低）`, ` (over ${SURF_FAR_KM} km; low reliability)`)}</span>` : ''}</div>
+      <div class="muted">${L('由 12 個測站依距離加權推估（IDW），這裡沒有實際量測。', 'Estimated from the 12 stations by inverse-distance weighting (IDW); nothing is measured here.')}</div></div>`).addTo(map);
+  });
+  map.on('click', 'venues-fill', e => {
+    if (busy() || map.queryRenderedFeatures(e.point, { layers: ['stations', 'route-line', 'poi', 'vd', 'vd-roads', 'mrt', 'mrt-flow'] }).length) return;
+    const p = e.features[0].properties;
+    new maplibregl.Popup().setLngLat(e.lngLat).setHTML(venuePopup(p)).addTo(map);
+  });
+  for (const l of ['stations', 'venues-fill', 'route-line', 'poi', 'mrt', 'vd', 'vd-roads', 'mrt-flow']) {
+    map.on('mouseenter', l, () => { if (!state.drawing) map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', l, () => { if (!state.drawing) map.getCanvas().style.cursor = ''; });
+  }
+  renderCounts();
+});
+
+function refreshRoute() {
+  if (!map.getSource('route')) return;
+  const rg = routeGeo();
+  map.getSource('route').setData(rg.lines);
+  map.getSource('route-pts').setData(rg.pts);
+  map.setPaintProperty('route-line', 'line-color', colorExpr());
+}
+function setDrawing(on) {
+  state.drawing = on;
+  if (on) { state.station = null; document.querySelectorAll('.maplibregl-popup').forEach(p => p.remove()); }
+  if (on && state.routeMeta) {            // drawing replaces an imported GPX track rather than extending it
+    state.route = []; state.routeMeta = null; analyzeRoute(); saveRoute(); refreshRoute();
+  }
+  if (on && matchMedia('(max-width:760px)').matches) document.getElementById('app').classList.add('sheetPeek');   // free the map for tapping
+  on ? map.doubleClickZoom.disable() : map.doubleClickZoom.enable();
+  map.getCanvas().style.cursor = on ? 'crosshair' : '';
+  renderPanel();
+}
+map.on('error', e => console.warn('map error', e && e.error && e.error.message));
+map.on('zoomend', () => { if (poiOn.walk) renderCounts(); });     // update the "zoom in to see sidewalks" hint
+
+function refreshMap() {
+  if (!map.getSource('stations')) return;
+  map.getSource('stations').setData(stationsGeo());
+  map.getSource('venues').setData(venuesGeo());
+  map.setPaintProperty('stations', 'circle-color', colorExpr());
+  map.setPaintProperty('venues-fill', 'fill-color', colorExpr());
+  appEl.classList.toggle('vdOn', poiOn.vd);           // phone: shows the car-flow scale inside the time bar
+  const showSurface = state.surface && !poiOn.vd;     // traffic colours share hues with AQI: never show both washes at once
+  if (showSurface) { map.getSource('surface').setData(surfaceGeo()); map.setPaintProperty('surface', 'fill-color', colorExpr()); }
+  map.setLayoutProperty('surface', 'visibility', showSurface ? 'visible' : 'none');
+  const badge = document.getElementById('surfBadge');
+  badge.style.display = state.surface ? 'block' : 'none';
+  badge.textContent = poiOn.vd ? L('車流開啟中：暫時隱藏空品推估面', 'Traffic is on: the air estimate is hidden for now') : L('淡色面＝推估，非實測', 'Pale surface = estimate, not measured');
+  map.getSource('poi').setData(poiGeo());
+  map.getSource('mrt').setData(mrtGeo());
+  for (const l of ['sidewalk', 'marked', 'marked-edge']) map.setLayoutProperty(l, 'visibility', poiOn.walk ? 'visible' : 'none');
+  map.setLayoutProperty('parks', 'visibility', poiOn.park ? 'visible' : 'none');
+  for (const l of ['sidewalk-lo', 'marked-lo']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', poiOn.walk ? 'visible' : 'none');
+  for (const l of ['trees-heat', 'trees-dot']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', poiOn.tree ? 'visible' : 'none');
+  { const vg = vdGeo(); map.getSource('vd-roads').setData(vg.roads); map.getSource('vd').setData(vg.pts); }
+  refreshFlows();
+  refreshRoute();
+  renderCounts();
+}
+
+function poiPopup(p) {
+  if (p.kind === 'vendor') {
+    const v = P.vendors.find(x => x.name === p.name);
+    const days = LANG === 'en' ? ({ '六日': 'Sat–Sun', '每日': 'Daily', '日': 'Daily' }[v.days] || v.days) : v.days;
+    return `<div class="pop"><h3>${v.name}</h3><div class="muted">${L('攤販集中場', 'Vendor zone / night market')}｜${PN(v.district + '區')}</div>
+      <div>${L('營業：', 'Open: ')}${days}　${v.start}–${v.end}</div><div>${L('範圍：', 'Area: ')}${v.range}</div>
+      <div style="margin-top:4px">${DT(state.dt)} ${hh(state.hour)}${L('：', ': ')}<b>${vendorOpen(v) ? L('營業中', 'open') : L('未營業', 'closed')}</b></div>
+      ${v.coord !== 'dms' ? `<div class="muted">${L('原始座標格式有誤（十進位度數寫成度分秒），已依十進位解讀，並確認落在該行政區內。', 'The source coordinates were in the wrong format (decimal degrees written as degrees-minutes-seconds); they were read as decimal and checked to fall inside the district.')}</div>` : ''}</div>`;
+  }
+  if (p.kind === 'market') {
+    const m = P.markets.find(x => x.name === p.name);
+    return `<div class="pop"><h3>${m.name}</h3><div class="muted">${L('傳統市（商）場', 'Traditional market')}｜${m.addr}</div><div class="muted">${L('資料沒有營業時間。', 'The data has no opening hours.')}</div></div>`;
+  }
+  const f = P.factories.find(x => x.name === p.name);
+  return `<div class="pop"><h3>${f.name}</h3><div class="muted">${L('登記工廠', 'Registered factory')}｜${f.addr}</div>
+    <div class="muted">${L('「登記工廠」只表示有工廠登記，不代表有排放或違規。座標由 TWD97 換算。', 'A registered factory only means it is registered; it says nothing about emissions or violations. Coordinates converted from TWD97.')}</div></div>`;
+}
+
+function stationPopup(s) {
+  const [v, n] = valueAt(s); const u = POL[state.pol].unit;
+  const days = D.meta.days[state.dt];
+  return `<div class="pop"><h3>${PN(s.name)}</h3>
+    <div class="muted">${PN(s.type)}｜${s.address}</div>
+    <div style="margin-top:6px">${DT(state.dt)} ${hh(state.hour)}　${POL[state.pol].label}${L('：', ': ')}<b>${fmt(v)}</b> ${v === null ? '' : u}</div>
+    <div class="muted">${L(`由 ${n}／${days} 天的有效小時值平均`, `Mean of valid hourly values on ${n} of ${days} days`)}${n < days ? L(`（${days - n} 天缺測，已排除，未補 0）`, ` (${days - n} missing days excluded, not filled with 0)`) : ''}</div></div>`;
+}
+function venuePopup(p) {
+  const s = byName[p.nearest]; const [v] = valueAt(s);
+  return `<div class="pop"><h3>${PN(p.name)}</h3>
+    <div>${L(`最近測站：${p.nearest}（距公園中心約 ${p.nearest_km} km）`, `Nearest station: ${PN(p.nearest)} (about ${p.nearest_km} km from the park centre)`)}</div>
+    <div>${hh(state.hour)} ${POL[state.pol].label}${L('：', ': ')}<b>${fmt(v)}</b> ${v === null ? '' : POL[state.pol].unit}</div>
+    ${p.far ? `<div class="warn">${L(`距測站超過 ${FAR_KM} km，此數值參考性低`, `More than ${FAR_KM} km from a station; low reliability`)}</div>` : ''}
+    <div class="muted">${L('顏色＝最近測站的值，不是公園內實測，也沒有做空間內插。', 'Colour = nearest station’s value; not measured in the park and not interpolated.')}<br>${L(`外框周長 ${p.perimeter_km} km（OSM 範圍外框，不等於跑道長度）`, `Outline perimeter ${p.perimeter_km} km (OSM boundary, not a track length)`)}｜OSM ${p.osm}</div></div>`;
+}
+
+// ---- Panel ----
+function renderPanel() {
+  for (const b of document.querySelectorAll('#dtSeg button')) b.setAttribute('aria-pressed', b.dataset.v === state.dt);
+  for (const b of document.querySelectorAll('#polSeg button, #polSeg2 button')) b.setAttribute('aria-pressed', b.dataset.v === state.pol);
+  for (const b of document.querySelectorAll('#presetSeg button')) b.setAttribute('aria-pressed', +b.dataset.h === state.hour);
+  document.getElementById('hour').value = state.hour;
+  document.getElementById('hourLabel').textContent = hh(state.hour);
+  renderLegend(); renderRoute(); renderTip(); renderChart(); renderNow(); renderBest();
+  if (typeof renderPlan === 'function') renderPlan();     // planner.js: flags a plan made for another hour
+}
+
+// The 2x2 tiles on the map: air value + trees / sidewalk / car flow around whatever the time bar describes
+function renderNow() {
+  const sub = subject(), v = sub.series(state.dt, state.pol, state.hour), isAqi = state.pol === 'AQI';
+  const idx = v === null ? -1 : BREAKS[state.pol].filter(x => v >= x).length;
+  const col = idx < 0 ? 'var(--missing)' : rampFor(state.pol)[idx];
+  const chip = isAqi && idx >= 0 ? `<span class="chip" style="background:${col}2e">${AQI_NAMES[idx]}</span>` : '';
+  const tile = (k, dot, val, unit, s, na) => `<div class="tile${na ? ' na' : ''}"><div class="k">${dot ? `<i style="background:${dot}"></i>` : ''}${k}</div>
+    <div class="v">${val}${unit ? `<small>${unit}</small>` : ''}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+  const env = typeof envAt === 'function' ? envAt(sub) : null;
+  let t = tile(isAqi ? 'AQI' : POL[state.pol].label.split(' ')[0], col, v === null ? '—' : v.toFixed(isAqi ? 0 : 1), isAqi ? '' : POL[state.pol].unit,
+    isAqi ? chip : (sub.kind === 'city' ? PN('12 站平均') : L('推估值', 'estimate')), v === null);
+  t += env ? tile(L('樹蔭', 'Trees'), '#3f7f4c', env.trees, env.treesUnit, env.treesSub) + tile(L('人行道', 'Sidewalk'), '#475569', env.walk, '', env.walkSub)
+      + tile(L('車流', 'Traffic'), '#f2b33d', env.car, env.carUnit, env.carSub, env.car === '—')
+    : `<div class="tile na" style="grid-column:span 1"><div class="k">${L('樹蔭・人行道・車流', 'Trees · sidewalk · traffic')}</div><div class="s" style="white-space:normal;display:block">${L('設定位置或路線後顯示', 'Shown once you set a location or route')}</div></div>`;
+  document.getElementById('nowCard').innerHTML = `<div class="tileHead">${sub.name}｜${DT(state.dt)} ${hh(state.hour)}</div><div class="tiles">${t}</div>`;
+}
+
+function renderRoute() {
+  const btn = document.getElementById('drawBtn');
+  btn.textContent = state.drawing ? L('完成', 'Done') : (state.route.length && !state.routeMeta ? L('繼續畫', 'Keep drawing') : L('畫路線', 'Draw route'));
+  btn.setAttribute('aria-pressed', state.drawing);
+  document.getElementById('undoBtn').disabled = !state.route.length || !!state.routeMeta;
+  document.getElementById('clearBtn').disabled = !state.route.length;
+  const el = document.getElementById('routeInfo');
+  if (!RA) {
+    el.innerHTML = state.drawing ? L(`畫線中：在地圖上逐點點擊（已放 ${state.route.length} 點，至少要 2 點）。`, `Drawing: click point by point on the map (${state.route.length} placed, at least 2 needed).`)
+      : L('按「畫路線」後在地圖上逐點點擊，畫出你平常跑的路線；按「完成」結束。路線只存在這台電腦的瀏覽器裡。', 'Press “Draw route”, then click point by point on the map to trace the route you usually run; press “Done” to finish. The route is stored only in this browser.');
+    return;
+  }
+  const sep = L('、', ', ');
+  const rows = Object.entries(RA.share).sort((a, b) => b[1] - a[1])
+    .map(([n, km]) => `${PN(n)} ${Math.round(km / RA.total * 100)}%`).join(sep);
+  const farPct = Math.round(RA.farKm / RA.total * 100);
+  const m = state.routeMeta;
+  const planName = m && m.planned ? (LANG === 'en' && m.nameEn ? m.nameEn : m.name) : '';
+  const gpx = m && m.planned ? `<div>${L(`來源：${planName}（自動規劃）`, `Source: ${planName} (planned)`)}</div>` : m ? `<div>${L(`來源：GPX「${m.name}」，原始 ${m.raw} 點 → 使用 ${m.kept} 點`, `Source: GPX “${m.name}”, ${m.raw} points → ${m.kept} used`)}${m.parts > 1 ? L(`，分成 ${m.parts} 段（斷訊處不連線）`, `, in ${m.parts} parts (not joined across signal gaps)`) : ''}${m.trimmed ? L(`，已隱藏起終點各 ${TRIM_M} m`, `, first and last ${TRIM_M} m hidden`) : ''}</div>
+    ${m.start ? `<div>${L(`這次跑步開始於 ${taipeiText(m.start)}（臺北時間）`, `This run started at ${taipeiText(m.start)} (Taipei time)`)}<button id="jumpStart" style="margin-left:6px">${L(`看${DT(taipeiDayType(m.start))} ${hh(taipeiHour(m.start))} 的空品`, `See air at ${DT(taipeiDayType(m.start))} ${hh(taipeiHour(m.start))}`)}</button></div>` : `<div>${L('檔案沒有時間資訊', 'The file has no time information')}</div>`}
+    ${m.outside ? `<div class="warn">${L(`有 ${m.outside} 個點在臺北市範圍外，那些路段的最近測站可能很遠`, `${m.outside} points are outside Taipei; the nearest station for those parts may be far away`)}</div>` : ''}` : '';
+  const nr = nearRoute();
+  const openNow = nr.vendors.filter(v => vendorOpen(v));
+  if (RA.walk === undefined) RA.walk = routeWalkShare();      // once per route (does not change with the hour)
+  const pct = x => Math.round(x * 100);
+  const walkTxt = RA.walk ? `<div>${L(`人行道：路線約 <b>${pct(RA.walk.s + RA.walk.m)}%</b> 旁 ${WALK_NEAR_M} m 內有人行道（步道型 ${pct(RA.walk.s)}%、標線型 ${pct(RA.walk.m)}%）`,
+    `Sidewalks: about <b>${pct(RA.walk.s + RA.walk.m)}%</b> of the route has a sidewalk within ${WALK_NEAR_M} m (built ${pct(RA.walk.s)}%, painted ${pct(RA.walk.m)}%)`)}</div>` : '';
+  const vdSum = nr.vd.reduce((n, s) => n + (vdAt(s)?.vol || 0), 0).toLocaleString(), vdNa = nr.vd.filter(s => !vdAt(s)).length;
+  const nearTxt = walkTxt + `<div>${L(`路線 ${NEAR_M} m 內：商圈市集 <b>${nr.vendors.length + nr.markets.length}</b> 處（夜市／攤販 ${nr.vendors.length}，${hh(state.hour)} 營業中 ${openNow.length}`,
+      `Within ${NEAR_M} m of the route: <b>${nr.vendors.length + nr.markets.length}</b> markets (night markets / vendors ${nr.vendors.length}, open at ${hh(state.hour)}: ${openNow.length}`)}${openNow.length ? L('：', ': ') + openNow.map(v => v.name).join(sep) : ''}${L(`；傳統市場 ${nr.markets.length}）、工廠 <b>${nr.factories.length}</b> 家`, `; traditional markets ${nr.markets.length}), <b>${nr.factories.length}</b> factories`)}</div>` +
+    `<div>${L(`路線 ${VD_NEAR_M} m 內的車輛偵測器：`, `Vehicle detectors within ${VD_NEAR_M} m: `)}${nr.vd.length ? L(`${nr.vd.length} 個，${hh(state.hour)} 合計約 ${vdSum} 輛／時（${vdNa} 個這小時無有效資料）`, `${nr.vd.length}, about ${vdSum} vehicles/h in total at ${hh(state.hour)} (${vdNa} without valid data this hour)`) : L('無', 'none')}</div>` +
+    `<div>${L(`路線 ${MRT_NEAR_M} m 內的捷運站：`, `MRT stations within ${MRT_NEAR_M} m: `)}${nr.mrt.length ? nr.mrt.map(s => { const f = mrtAt(s); return `${s.name}${L('（', ' (')}${f ? Math.round(f.total).toLocaleString() + L(' 人次／時', ' people/h') : L('非營運', 'closed')}${L('）', ')')}`; }).join(sep) : L('無', 'none')}</div>`;
+  el.innerHTML = `<div style="font-size:14px;color:var(--ink)">${L('全長', 'Length')} <b>${RA.total.toFixed(2)} km</b>${m ? '' : L(`，${state.route.length} 個點`, `, ${state.route.length} points`)}</div>${gpx}
+    <div>${L('各段最近測站（依長度）：', 'Nearest station by length: ')}${rows}</div>${nearTxt}
+    ${farPct ? `<div class="warn">${L(`有 ${farPct}% 路段距測站超過 ${FAR_KM} km（白色點線），該部分參考性低`, `${farPct}% of the route is more than ${FAR_KM} km from a station (white dotted line); low reliability there`)}</div>` : ''}
+    ${state.station ? `<button id="backRoute" style="margin-top:6px">${L('看路線的數據', 'Show route data')}</button>` : ''}`;
+  const back = document.getElementById('backRoute');
+  if (back) back.onclick = () => { state.station = null; renderPanel(); };
+  const jump = document.getElementById('jumpStart');
+  if (jump) jump.onclick = () => { state.dt = taipeiDayType(m.start); setHour(taipeiHour(m.start)); };
+}
+
+function renderLegend() {
+  const b = BREAKS[state.pol], u = POL[state.pol].unit, isAqi = state.pol === 'AQI';
+  const labels = isAqi ? ['0–50', '51–100', '101–150', '151–200', '201–300', L('301 以上', '301+')].map((r, i) => `${r}　${AQI_NAMES[i]}`)
+    : [`< ${b[0]}`, ...b.slice(0, -1).map((x, i) => `${x} – ${b[i + 1]}`), `≥ ${b[b.length - 1]}`];
+  const legOpen = document.querySelector('#legend details.more')?.open;
+  // keep it short: classes first, symbols collapsed behind "more"
+  document.getElementById('legend').innerHTML = `<div class="note" style="margin:6px 0 2px">${POL[state.pol].label}${u ? L(`（${u}）`, ` (${u})`) : ''}</div>` +
+    rampFor(state.pol).map((c, i) => `<div class="row"><span class="sw" style="background:${c}"></span>${labels[i]}</div>`).join('') +
+    // car-flow scale only while that layer is on: one segmented bar and one sentence
+    (poiOn.vd ? `<div class="note" style="margin:10px 0 4px">${L('道路車流量（輛／小時）', 'Road traffic (vehicles/h)')}</div>
+      <div style="display:flex;gap:2px">${VD_RAMP.map(c => `<span style="flex:1;height:8px;border-radius:2px;background:${c}"></span>`).join('')}</div>
+      <div class="num" style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-3);margin-top:2px">
+        <span>${L('少', 'low')}</span>${VD_BREAKS.map(b => `<span>${b.toLocaleString()}</span>`).join('')}<span>${L('多', 'high')}</span></div>
+      <div class="note" style="margin-top:4px">${L('有顏色＝有量測；沒顏色＝沒有資料（不是車少）。', 'Coloured = measured; uncoloured = no data (not low traffic).')}</div>` : '') +
+    `<details class="more" style="margin-top:6px"${legOpen ? ' open' : ''}><summary>${L('符號說明', 'Symbols')}</summary>
+     <div class="row"><span class="dot" style="background:radial-gradient(${MRT_COLOR}bb,${MRT_COLOR}11)"></span>${L('捷運站光暈：越大越深＝該小時進出站人次越多（250–1,000 m）', 'MRT halo: bigger and darker = more entries and exits that hour (250–1,000 m)')}</div>
+     <div class="row"><span class="sw" style="background:${MRT_COLOR}55;height:4px"></span>${L('捷運起訖流向：光點從起站流向訖站，線越粗人越多', 'MRT flows: dots move from origin to destination; thicker = more people')}</div>
+     <div class="row"><span class="dot" style="background:#bbb;border:3px solid #1f1f1f"></span>${L('交通測站', 'Traffic station')}</div>
+     <div class="row"><span class="dot" style="background:#bbb;border:2px solid #fff;outline:1px solid #ccc"></span>${L('一般測站', 'General station')}</div>
+     <div class="row"><span class="sw" style="background:#ddd;border:1.5px dashed #7a2a20"></span>${L('跑點距測站', 'Running spot more than')} &gt; ${FAR_KM} km${L('', ' from a station')}</div>
+     <div class="row"><span class="sw" style="background:#bbb;border:2px solid #1f1f1f;height:8px"></span>${L('我的路線', 'My route')}</div>
+     <div class="row"><span class="sw" style="background:var(--missing)"></span>${L('無資料（不畫成 0）', 'No data (not drawn as 0)')}</div>
+     <div class="note">${isAqi ? L('AQI 依環境部六級分級上色；數值是 30 天同一小時的平均。', 'AQI coloured by the six official MOENV levels; values are 30-day means for each hour. ')
+       : L('五等分固定門檻，各時段可直接比較；這是相對高低，不是健康等級。', 'Five fixed classes, comparable across hours; relative levels, not health categories. ')}${L('全區淡色面是依距離推估，非實測。', 'The pale city-wide surface is a distance-based estimate, not measured.')}</div></details>`;
+}
+
+function renderTip() {
+  const sub = subject();
+  const series = h => sub.series(state.dt, state.pol, h);
+  const now = series(state.hour);
+  let best = null;                                  // lowest hour within typical running window 05–22
+  for (let h = 5; h <= 22; h++) { const v = series(h); if (v !== null && (best === null || v < best.v)) best = { h, v }; }
+  const who = sub.kind === 'route' ? L('我的路線（各段最近測站，依長度加權）', 'My route (nearest station per stretch, weighted by length)') : sub.name;
+  const u = POL[state.pol].unit;
+  let html = `<div style="font-size:12px;color:var(--ink-3)">${who}｜${DT(state.dt)}｜${POL[state.pol].label}</div>`;
+  if (now === null) html += `<div>${hh(state.hour)} ${fmt(null)}</div>`;
+  else {
+    const cat = state.pol === 'AQI' ? L(`（${AQI_NAMES[BREAKS.AQI.filter(x => now >= x).length]}）`, ` (${AQI_NAMES[BREAKS.AQI.filter(x => now >= x).length]})`) : '';
+    html += `<div style="font-size:15px;margin:4px 0">${hh(state.hour)} ${L('平均', 'mean')} <strong>${now.toFixed(1)}</strong> ${u}${cat}</div>`;
+    if (best) {
+      const pct = Math.round((now / best.v - 1) * 100);
+      html += `<div style="font-size:13px">${L('05–22 時最低在', 'Lowest in 05–22 at')} <strong>${hh(best.h)}</strong>${L('（', ' (')}${best.v.toFixed(1)} ${u}${L('）', ')')}` +
+        (best.h === state.hour ? L('，就是現在這個時段。', ' — that is this hour.') : L(`，現在比它高 ${pct}%。`, `; now is ${pct}% higher.`)) + `</div>`;
+    }
+  }
+  if (state.pol === 'AQI') {
+    // AQI is built from moving averages (PM2.5 12/4 h, O3 8 h), so it hides short rush-hour spikes
+    const no2 = h => sub.series(state.dt, 'NO2', h);
+    const am = no2(8), lo = no2(3);
+    html += `<div class="aqiHint">💡 ${L('AQI 用的是移動平均，上下班尖峰不明顯。想看車潮的影響，請改看 NO₂', 'AQI uses moving averages, so rush-hour peaks barely show. To see the effect of traffic, look at NO₂')}` +
+      (am !== null && lo !== null ? L(`（${sub.name} ${DT(state.dt)} 08 時 ${am.toFixed(1)} ppb，凌晨 03 時 ${lo.toFixed(1)} ppb）`, ` (${sub.name}, ${DT(state.dt)}: ${am.toFixed(1)} ppb at 08:00, ${lo.toFixed(1)} ppb at 03:00)`) : '') +
+      `${L('。', '.')}<button id="toNo2">${L('看 NO₂', 'Show NO₂')}</button></div>`;
+  }
+  html += `<div class="note" style="margin-top:6px">${L('這是 2026/09/17–10/16 期間同一小時的平均，代表「通常」的情況，不是即時預報。', 'These are means for the same hour over 2026/09/17–10/16: typical conditions, not a live forecast.')}</div>`;
+  document.getElementById('tip').innerHTML = html;
+  const toNo2 = document.getElementById('toNo2');
+  if (toNo2) toNo2.onclick = () => { state.pol = 'NO2'; renderPanel(); refreshMap(); };
+}
+
+function renderChart() {
+  const svg = document.getElementById('chart');
+  const W = 340, H = 170, m = { l: 34, r: 10, t: 12, b: 24 };
+  const sub = subject(), s = sub.kind !== 'city';    // s: draw the city mean as a reference line
+  const main = [...Array(24).keys()].map(h => sub.series(state.dt, state.pol, h));
+  const ref = [...Array(24).keys()].map(h => cityMean(state.dt, state.pol, h));
+  const all = [...main, ...ref].filter(v => v !== null);
+  const ymax = Math.ceil(Math.max(...all) / 5) * 5 || 5;
+  const x = h => m.l + h * (W - m.l - m.r) / 23, y = v => H - m.b - v / ymax * (H - m.t - m.b);
+  const path = arr => { let d = '', pen = false;               // gaps stay gaps
+    arr.forEach((v, h) => { if (v === null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(h).toFixed(1) + ',' + y(v).toFixed(1); pen = true; }); return d; };
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const v = ymax * i / 4;
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#eee"/>` +
+         `<text x="${m.l - 6}" y="${y(v) + 3}" font-size="9" fill="#8a8a8a" text-anchor="end">${+v.toFixed(1)}</text>`; }
+  for (const [a, b] of [[7, 9], [17, 19]])
+    g += `<rect x="${x(a)}" y="${m.t}" width="${x(b) - x(a)}" height="${H - m.t - m.b}" fill="#fde3db" opacity=".6"/>`;
+  g += `<text x="${(x(7) + x(9)) / 2}" y="${m.t + 9}" font-size="9" fill="#c2187a" text-anchor="middle">${L('早尖峰', 'AM rush')}</text>`;
+  g += `<text x="${(x(17) + x(19)) / 2}" y="${m.t + 9}" font-size="9" fill="#c2187a" text-anchor="middle">${L('晚尖峰', 'PM rush')}</text>`;
+  for (const h of [0, 6, 12, 18, 23]) g += `<text x="${x(h)}" y="${H - 8}" font-size="9" fill="#8a8a8a" text-anchor="middle">${L(`${h}時`, `${String(h).padStart(2, '0')}h`)}</text>`;
+  if (s) g += `<path d="${path(ref)}" fill="none" stroke="#9e9e9e" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  g += `<path d="${path(main)}" fill="none" stroke="#ff2e93" stroke-width="2"/>`;
+  g += `<line x1="${x(state.hour)}" x2="${x(state.hour)}" y1="${m.t}" y2="${H - m.b}" stroke="#1f1f1f" stroke-width="1"/>`;
+  if (main[state.hour] !== null) g += `<circle cx="${x(state.hour)}" cy="${y(main[state.hour])}" r="4.5" fill="#ff2e93" stroke="#fff" stroke-width="2"/>`;
+  g += `<rect id="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
+  svg.innerHTML = g;
+  document.getElementById('chartTitle').textContent = `${L('24 小時變化', '24-hour profile')}｜${sub.name}｜${POL[state.pol].label}${POL[state.pol].unit ? L(`（${POL[state.pol].unit}）`, ` (${POL[state.pol].unit})`) : ''}`;
+
+  const tip = document.getElementById('chartTip');
+  const hit = svg.querySelector('#hit');
+  const toHour = ev => { const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) * W / r.width;
+    return Math.max(0, Math.min(23, Math.round((px - m.l) / ((W - m.l - m.r) / 23)))); };
+  hit.onmousemove = ev => { const h = toHour(ev); const r = svg.getBoundingClientRect();
+    tip.style.display = 'block'; tip.style.left = Math.min((x(h) / W) * r.width + 8, r.width - 120) + 'px'; tip.style.top = '4px';
+    tip.innerHTML = `${hh(h)}　${sub.name} <b>${fmt(main[h])}</b>${s ? `｜${PN('12 站平均')} ${fmt(ref[h])}` : ''}`; };
+  hit.onmouseleave = () => tip.style.display = 'none';
+  hit.onclick = ev => setHour(toHour(ev));
+}
+
+function renderCounts() {
+  if (!map.getSource('stations')) return;
+  const st = stationsGeo().features, withV = st.filter(f => f.properties.v !== null).length;
+  const ven = venuesGeo().features;
+  const pf = poiGeo().features, cnt = k => pf.filter(f => f.properties.kind === k).length;
+  const openV = P.vendors.filter(v => vendorOpen(v)).length;
+  document.getElementById('nShop').textContent = L(`夜市 ${hh(state.hour)} 營業 ${openV}／${P.vendors.length}＋市場 ${P.markets.length}`, `Night markets open at ${hh(state.hour)}: ${openV}/${P.vendors.length} + ${P.markets.length} markets`);
+  document.getElementById('nFactory').textContent = L(`${P.factories.length} 家`, `${P.factories.length}`);
+  const far = ven.filter(f => f.properties.far).length, vr = Object.keys(VR).length;
+  document.getElementById('counts').innerHTML = L(
+    `資料檢核：測站 ${D.stations.length} 筆載入 → 地圖 ${st.length} 點（有值 ${withV}、無資料 ${st.length - withV}）｜跑點 ${ven.length} 處（其中 ${far} 處距測站 &gt; ${FAR_KM} km）<br>
+    周邊設施（原始 → 可定位 → 目前畫面）：攤販集中場 ${P.meta.rows_in.vendors} → ${P.vendors.length} → ${cnt('vendor')}｜市場 ${P.meta.rows_in.markets} → ${P.markets.length} → ${cnt('market')}｜工廠 ${P.meta.rows_in.factories} → ${P.factories.length} → ${cnt('factory')}｜捷運站 ${M.meta.stations_in} → ${M.stations.length} → ${mrtGeo().features.length}｜車輛偵測器 ${V.meta.detectors_with_data} → ${V.vds.length}（道路上色 ${vr}、以點表示 ${V.vds.length - vr}）`,
+    `Data check: ${D.stations.length} stations loaded → ${st.length} on the map (${withV} with values, ${st.length - withV} without) | ${ven.length} running spots (${far} more than ${FAR_KM} km from a station)<br>
+    Nearby places (source → located → on screen): vendor zones ${P.meta.rows_in.vendors} → ${P.vendors.length} → ${cnt('vendor')} | markets ${P.meta.rows_in.markets} → ${P.markets.length} → ${cnt('market')} | factories ${P.meta.rows_in.factories} → ${P.factories.length} → ${cnt('factory')} | MRT stations ${M.meta.stations_in} → ${M.stations.length} → ${mrtGeo().features.length} | vehicle detectors ${V.meta.detectors_with_data} → ${V.vds.length} (${vr} as coloured roads, ${V.vds.length - vr} as points)`);
+  document.getElementById('nVd').textContent = L(`${hh(state.hour)} 有量測 ${V.vds.filter(s => vdAt(s)).length} 處`, `${V.vds.filter(s => vdAt(s)).length} measured at ${hh(state.hour)}`);
+  document.getElementById('nWalk').textContent = poiOn.walk && map.getZoom() < WALK_MINZOOM ? L('放大看實際範圍', 'Zoom in to see the real extent')
+    : L(`${WALK_META.sidewalk_n.toLocaleString()}＋${WALK_META.marked_n.toLocaleString()} 段`, `${WALK_META.sidewalk_n.toLocaleString()} + ${WALK_META.marked_n.toLocaleString()} segments`);
+  document.getElementById('nPark').textContent = L(`${WALK_META.park_n.toLocaleString()} 處`, `${WALK_META.park_n.toLocaleString()} areas`);
+  const nT = TREES.street_n + TREES.park_n;
+  document.getElementById('nTree').textContent = L(`${(nT / 10000).toFixed(1)} 萬棵`, `${(nT / 1000).toFixed(0)}k trees`);
+  const tot = mrtTotalNow();
+  document.getElementById('nMrt').textContent = tot ? L(`${hh(state.hour)} 進出 ${(tot / 10000).toFixed(1)} 萬人次`, `${(tot / 1000).toFixed(0)}k in/out at ${hh(state.hour)}`) : L(`${hh(state.hour)} 非營運時段`, `No service at ${hh(state.hour)}`);
+}
+
+function renderSources() {
+  const m = D.meta;
+  document.getElementById('sources').innerHTML = LANG === 'en' ?
+    `<b>Sources</b><br>
+    · Hourly air data: Taipei Department of Environmental Protection stations (${m.air_period[0]} – ${m.air_period[1]}, ${m.air_rows} rows; missing NO₂ ${m.missing_cells.NO2}, PM2.5 ${m.missing_cells.PM25}, O₃ ${m.missing_cells.O3} cells, excluded). Licence: see README (to be confirmed).<br>
+    · Station locations: Taipei air-quality station list (CSV).<br>
+    · Running spots: © OpenStreetMap contributors (ODbL), database time ${m.osm_base.slice(0, 10)}.<br>
+    · District boundaries: taiwan-towns-63000.topo.json (source in README).<br>
+    · Vendor zones and traditional markets: Taipei Markets Administration; registered factories: Taipei Department of Economic Development (data.taipei, Open Government Data License v1; downloaded ${(P.meta.fetched.vendors || '').slice(0, 10)}).<br>
+    · Traffic: TDX historical VD (Taipei Traffic Engineering Office), ${V.meta.days_present.length} days in ${V.meta.period.join('–')}, per-minute records summed per hour (used only with ≥ ${V.meta.min_valid_minutes} valid minutes); detector locations: Taipei VD static data.<br>
+    · Crowds: Taipei Metro hourly station OD counts (Taipei Rapid Transit Corp., data.taipei 128506), mean over ${M.meta.period.join('–')} (${M.meta.days.WD} weekdays, ${M.meta.days.WE} weekend days); station locations © OpenStreetMap contributors.<br>
+    · Basemap: OpenFreeMap / OpenMapTiles / © OSM.<br>
+    Weekday / weekend split by day of week (${m.days.WD} weekdays, ${m.days.WE} weekend days); public holidays are not removed.` :
+    `<b>資料來源</b><br>
+    ・空品小時值：臺北市環保局監測站（${m.air_period[0]} – ${m.air_period[1]}，${m.air_rows} 筆；缺測 NO₂ ${m.missing_cells.NO2}、PM2.5 ${m.missing_cells.PM25}、O₃ ${m.missing_cells.O3} 格，已排除）。授權：見 README（待確認）。<br>
+    ・測站位置：臺北市空氣品質監測站基本資料（CSV）。<br>
+    ・跑點範圍：© OpenStreetMap contributors（ODbL），資料庫時間 ${m.osm_base.slice(0, 10)}。<br>
+    ・行政區界：taiwan-towns-63000.topo.json（來源見 README）。<br>
+    ・攤販集中場、傳統市（商）場：臺北市市場處；登記工廠：臺北市產業發展局（data.taipei，政府資料開放授權條款第 1 版；下載於 ${(P.meta.fetched.vendors || '').slice(0, 10)}）。<br>
+    ・車流：TDX 運輸資料流通服務 歷史 VD（臺北市交通管制工程處），${V.meta.period.join('–')} 中 ${V.meta.days_present.length} 天，每分鐘紀錄彙整為每小時（有效分鐘 ≥ ${V.meta.min_valid_minutes} 才採用）；偵測器位置：臺北市 VD 靜態資料。<br>
+    ・人流：臺北捷運每日分時各站 OD 流量（臺北捷運公司，data.taipei 128506），取 ${M.meta.period.join('–')}（平日 ${M.meta.days.WD} 天、假日 ${M.meta.days.WE} 天）平均；站點位置 © OpenStreetMap contributors。<br>
+    ・底圖：OpenFreeMap / OpenMapTiles / © OSM。<br>
+    平日／假日依星期幾區分（平日 ${m.days.WD} 天、假日 ${m.days.WE} 天），國定假日未另外排除。`;
+}
+
+// ---- Controls ----
+function setHour(h) { state.hour = h; renderPanel(); refreshMap(); }
+document.getElementById('dtSeg').onclick = e => { const v = e.target.dataset.v; if (v) { state.dt = v; renderPanel(); refreshMap(); } };
+for (const id of ['polSeg', 'polSeg2'])
+  document.getElementById(id).onclick = e => { const v = e.target.dataset.v; if (v) { state.pol = v; renderPanel(); refreshMap(); } };
+document.getElementById('surfaceOn').onchange = e => { state.surface = e.target.checked; refreshMap(); };
+document.getElementById('presetSeg').onclick = e => { const h = e.target.dataset.h; if (h !== undefined) setHour(+h); };
+document.getElementById('hour').oninput = e => setHour(+e.target.value);
+let timer = null;
+document.getElementById('play').onclick = e => {
+  if (timer) { clearInterval(timer); timer = null; e.target.textContent = '▶'; return; }
+  e.target.textContent = '❚❚';
+  timer = setInterval(() => setHour((state.hour + 1) % 24), 900);
+};
+
+for (const [id, key] of [['poiShop', 'shop'], ['poiClosed', 'closed'], ['poiFactory', 'factory'], ['poiMrt', 'mrt'], ['poiVd', 'vd'], ['poiFlow', 'flow'], ['poiWalk', 'walk'], ['poiPark', 'park'], ['poiTree', 'tree']])
+  document.getElementById(id).onchange = e => { poiOn[key] = e.target.checked; refreshMap(); renderLegend(); };
+document.getElementById('flowPause').onclick = e => {
+  flowPaused = !flowPaused; e.target.textContent = flowPaused ? L('繼續動畫', 'Resume animation') : L('暫停動畫', 'Pause animation');
+  if (!flowPaused) refreshFlows();
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFlows(); });   // resume after the tab comes back
+
+document.getElementById('drawBtn').onclick = () => setDrawing(!state.drawing);
+document.getElementById('undoBtn').onclick = () => {
+  state.route.pop(); while (state.route.length && state.route[state.route.length - 1] === null) state.route.pop();
+  routeChanged();
+};
+document.getElementById('clearBtn').onclick = () => { state.route = []; state.routeMeta = null; setDrawing(false); routeChanged(); };
+document.getElementById('gpxBtn').onclick = () => document.getElementById('gpxInput').click();
+document.getElementById('gpxInput').onchange = e => { const f = e.target.files[0]; if (f) importGpx(f); e.target.value = ''; };
+
+// ---- Narrative intro: every number is computed from the loaded data ----
+function renderIntro() {
+  const no2 = (dt, h) => cityMean(dt, 'NO2', h);
+  const wd8 = no2('WD', 8), wd3 = no2('WD', 3), wd18 = no2('WD', 18), we8 = no2('WE', 8);
+  const aqiWd = [...Array(24).keys()].map(h => cityMean('WD', 'AQI', h));
+  document.getElementById('nRows').innerHTML = `${D.meta.air_rows.toLocaleString()}<small>${L('筆', 'rows')}</small>`;
+  document.getElementById('periodTxt').textContent = `${D.meta.air_period[0].slice(0, 10)} – ${D.meta.air_period[1].slice(0, 10)}${L('，每小時一筆，共 30 天。', ', one row per hour, 30 days.')}`;
+  document.getElementById('nPlaces').innerHTML = `${D.venues.features.length}<small>${L('處跑點', 'running spots')}</small>`;
+  document.querySelector('#nPlaces + span').textContent = L(
+    `OSM 公園與河濱跑點；另有商圈市集 ${P.vendors.length + P.markets.length} 處、登記工廠 ${P.factories.length} 家，用來看路線周邊。`,
+    `OSM parks and riverside running spots, plus ${P.vendors.length + P.markets.length} markets and ${P.factories.length} registered factories to describe what is along a route.`);
+  document.getElementById('fPeak').innerHTML = `+${Math.round((wd8 / wd3 - 1) * 100)}<small>%</small>`;
+  document.getElementById('fPeakTxt').innerHTML = L(`平日早上 08 時的 NO₂（<b>${wd8.toFixed(1)}</b> ppb）比凌晨 03 時（${wd3.toFixed(1)} ppb）高出這麼多；傍晚 18 時又有第二個高峰（${wd18.toFixed(1)} ppb）。`,
+    `How much higher weekday NO₂ is at 08:00 (<b>${wd8.toFixed(1)}</b> ppb) than at 03:00 (${wd3.toFixed(1)} ppb); a second peak follows at 18:00 (${wd18.toFixed(1)} ppb).`);
+  document.getElementById('fWeekend').innerHTML = `${we8.toFixed(1)}<small>ppb</small>`;
+  document.getElementById('fWeekendTxt').innerHTML = L(`假日早上 08 時的 NO₂ 只有這樣，沒有平日的早高峰。差別很可能來自通勤車流（相關，不是因果證明）。`,
+    `Weekend NO₂ at 08:00 is only this — no weekday morning peak. The difference most likely comes from commuter traffic (a correlation, not proof of cause).`);
+  document.getElementById('fAqi').innerHTML = `${Math.round(Math.min(...aqiWd))}–${Math.round(Math.max(...aqiWd))}`;
+  document.getElementById('fAqiTxt').innerHTML = L(`平日各小時的 AQI 都落在「良好～普通」。AQI 用移動平均，看不出尖峰，所以地圖同時提供 NO₂。`,
+    `Weekday AQI stays “good” to “moderate” in every hour. AQI uses moving averages and hides peaks, so the map also offers NO₂.`);
+
+  // hero: big numbers laid over the motion-blur background
+  const ov = (k, v, unit, d) => `<div class="ov"><div class="k">${k}</div><div class="v">${v}${unit ? `<sup>${unit}</sup>` : ''}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`;
+  const nTrees = window.TREES ? TREES.street_n + TREES.park_n : null;
+  document.getElementById('heroStats').innerHTML =
+    ov(L('Stations 測站', 'Stations'), D.stations.length, '', L('臺北市環保局空品監測站', 'Taipei EPD air-quality stations')) +
+    ov(L('Hourly 逐時資料', 'Hourly rows'), D.meta.air_rows.toLocaleString(), L('筆', ''), L(`${D.meta.air_period[0].slice(0, 10)} 起 30 天`, `30 days from ${D.meta.air_period[0].slice(0, 10)}`)) +
+    ov(L('NO₂ 平日早尖峰', 'NO₂ weekday AM rush'), `+${Math.round((wd8 / wd3 - 1) * 100)}`, '%', L('08 時比凌晨 03 時', '08:00 vs 03:00')) +
+    (nTrees ? L(ov('Trees 樹木', (nTrees / 10000).toFixed(1), '萬棵', '行道樹＋公園樹木'), ov('Trees', Math.round(nTrees / 1000), 'k', 'street + park trees')) : '');
+  renderHeroRoute();
+  renderAdvice();
+
+  // section 03 chart: weekday NO2, 24 h. Margins leave room for every label (no clipping at the edges).
+  const s = [...Array(24).keys()].map(h => no2('WD', h));
+  const W = 680, H = 240, m = { l: 46, r: 22, t: 34, b: 34 }, ymax = Math.ceil(Math.max(...s) / 5) * 5;
+  const x = h => m.l + h * (W - m.l - m.r) / 23, y = v => H - m.b - v / ymax * (H - m.t - m.b);
+  const ink3 = '#8b8d96', font = 'font-family="Manrope, Noto Sans TC, sans-serif"';
+  let g = `<text x="${m.l - 8}" y="${m.t - 16}" font-size="11" fill="${ink3}" text-anchor="end" ${font}>ppb</text>`;
+  for (const [a, b, n] of [[7, 9, L('早尖峰', 'AM rush')], [17, 19, L('晚尖峰', 'PM rush')]]) g += `<rect x="${x(a)}" y="${m.t}" width="${x(b) - x(a)}" height="${H - m.t - m.b}" fill="#ffe4f1" rx="4"/>
+    <text x="${(x(a) + x(b)) / 2}" y="${H - m.b - 8}" font-size="10.5" fill="#c2187a" text-anchor="middle" font-weight="700" ${font}>${n}</text>`;
+  for (let i = 0; i <= 3; i++) { const v = ymax * i / 3; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e7eb"/>
+    <text x="${m.l - 8}" y="${y(v) + 4}" font-size="11" fill="${ink3}" text-anchor="end" ${font}>${Math.round(v * 10) / 10}</text>`; }
+  for (const h of [0, 3, 6, 9, 12, 15, 18, 21, 23]) g += `<text x="${x(h)}" y="${H - m.b + 20}" font-size="11" fill="${ink3}" text-anchor="${h === 0 ? 'start' : h === 23 ? 'end' : 'middle'}" ${font}>${String(h).padStart(2, '0')}${L('時', 'h')}</text>`;
+  g += `<path class="ncLine" pathLength="1" d="${s.map((v, h) => (h ? 'L' : 'M') + x(h).toFixed(1) + ',' + y(v).toFixed(1)).join('')}" fill="none" stroke="#ff2e93" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g += `<g class="ncFixed">${[3, 8, 18].map(h => `<circle cx="${x(h)}" cy="${y(s[h])}" r="5" fill="#fff" stroke="#ff2e93" stroke-width="2.5"/>
+    <text x="${x(h)}" y="${y(s[h]) - 12}" font-size="12.5" font-weight="800" fill="#121316" text-anchor="middle" ${font}>${s[h].toFixed(1)}</text>`).join('')}</g>`;
+  // pointer readout: guide line + dot + label, snapped to the nearest hour
+  g += `<g class="ncHover" opacity="0"><line class="ncGuide" y1="${m.t}" y2="${H - m.b}" stroke="#121316" stroke-width="1" stroke-dasharray="3 3"/>
+    <circle class="ncDot" r="6.5" fill="#ff2e93" stroke="#fff" stroke-width="3"/>
+    <g class="ncTip"><rect width="164" height="74" rx="10" fill="#121316"/>
+      <text class="ncT1" x="12" y="20" font-size="11" fill="#c9cbd2" ${font}></text>
+      <text class="ncT2" x="12" y="41" font-size="15" font-weight="800" fill="#fff" ${font}></text>
+      <text class="ncT3" x="12" y="61" font-size="11" font-weight="700" fill="#ff7ab8" ${font}></text></g></g>
+    <rect class="ncHit" x="${m.l - 10}" y="0" width="${W - m.l - m.r + 20}" height="${H}" fill="transparent"/>`;
+  const svg = document.getElementById('heroChart');
+  svg.innerHTML = g;
+  const hov = svg.querySelector('.ncHover'), fixed = svg.querySelector('.ncFixed'), tip = svg.querySelector('.ncTip');
+  const show = h => {
+    h = Math.max(0, Math.min(23, h)); svg.dataset.h = h;
+    const px = x(h), py = y(s[h]), peak = (h >= 7 && h <= 9) || (h >= 17 && h <= 19), d = Math.round((s[h] / s[3] - 1) * 100);
+    svg.querySelector('.ncGuide').setAttribute('x1', px); svg.querySelector('.ncGuide').setAttribute('x2', px);
+    svg.querySelector('.ncDot').setAttribute('cx', px); svg.querySelector('.ncDot').setAttribute('cy', py);
+    svg.querySelector('.ncT1').textContent = `${hh(h)}・${DT('WD')}${peak ? L('・上下班尖峰', ' · rush hour') : ''}`;
+    svg.querySelector('.ncT2').textContent = `NO₂ ${s[h].toFixed(1)} ppb`;
+    svg.querySelector('.ncT3').textContent = h === 3 ? L('比較基準：凌晨 03 時', 'baseline: 03:00')
+      : L(`比凌晨 03 時${d >= 0 ? '高' : '低'} ${Math.abs(d)}%`, `${Math.abs(d)}% ${d >= 0 ? 'higher' : 'lower'} than 03:00`);
+    const tx = Math.max(m.l, Math.min(W - m.r - 164, px - 82)), ty = py - 74 - 16 < 2 ? py + 16 : py - 74 - 16;
+    tip.setAttribute('transform', `translate(${tx},${ty})`);
+    hov.setAttribute('opacity', 1); fixed.setAttribute('opacity', 0.25);
+  };
+  const hide = () => { hov.setAttribute('opacity', 0); fixed.setAttribute('opacity', 1); delete svg.dataset.h; };
+  const hourAt = e => { const r = svg.getBoundingClientRect(); return Math.round(((e.clientX - r.left) * W / r.width - m.l) / ((W - m.l - m.r) / 23)); };
+  svg.onpointermove = svg.onpointerdown = e => show(hourAt(e));
+  svg.onpointerleave = hide;
+  svg.onblur = hide;
+  svg.onfocus = () => show(8);
+  svg.onkeydown = e => { const h = svg.dataset.h === undefined ? 8 : +svg.dataset.h;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(h + (e.key === 'ArrowRight' ? 1 : -1)); } };
+  // draw the line in when the chart first scrolls into view
+  const line = svg.querySelector('.ncLine');
+  if (!REDUCED_MOTION && !svg.dataset.drawn && 'IntersectionObserver' in window) {
+    line.classList.add('ncHidden');
+    const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { svg.dataset.drawn = 1; line.classList.remove('ncHidden'); io.disconnect(); } }, { threshold: 0.4 });
+    io.observe(svg);
+  }
+}
+
+// Hero route: the real outline of 大安森林公園 (OSM) drawn as a loop, with the air numbers of its nearest station
+function renderHeroRoute() {
+  const park = D.venues.features.find(f => f.properties.name === '大安森林公園');
+  if (!park) return;
+  const ring = park.geometry.coordinates[0], kx = Math.cos(25.03 * Math.PI / 180), W = 440, H = 330, pad = 44;
+  const xs = ring.map(p => p[0] * kx), ys = ring.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const k = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0)), ox = (W - (x1 - x0) * k) / 2, oy = (H - (y1 - y0) * k) / 2;
+  const P = p => [ox + (p[0] * kx - x0) * k, oy + (y1 - p[1]) * k];
+  const pts = ring.map(P), d = pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('') + 'Z';
+  let km = '', run = 0, next = 1;          // a dot at every full kilometre along the loop
+  for (let i = 1; i < ring.length; i++) {
+    const seg = distKm(ring[i - 1], ring[i]);
+    while (seg > 0 && run + seg >= next) { const t = (next - run) / seg, a = pts[i - 1], b = pts[i], q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      km += `<circle cx="${q[0]}" cy="${q[1]}" r="5" fill="#fff"/><text x="${q[0] + 10}" y="${q[1] + 4}" font-size="12" font-weight="800" fill="#fff">${next} km</text>`; next++; }
+    run += seg;
+  }
+  const s0 = pts[0], flag = [...Array(6).keys()].map(i => `<rect x="${s0[0] + 14 + (i % 3) * 6}" y="${s0[1] - 26 + Math.floor(i / 3) * 6}" width="6" height="6" fill="${(i + Math.floor(i / 3)) % 2 ? '#fff' : '#ff2e93'}"/>`).join('');
+  document.getElementById('heroRoute').innerHTML = `<defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+    <path d="${d}" fill="none" stroke="#ff2e93" stroke-width="12" stroke-linejoin="round" opacity=".7" filter="url(#glow)"/>
+    <path d="${d}" fill="none" stroke="#ff2e93" stroke-width="4" stroke-linejoin="round"/>
+    ${km}<circle cx="${s0[0]}" cy="${s0[1]}" r="7" fill="#fff" stroke="#ff2e93" stroke-width="3"/>
+    <text x="${s0[0] - 12}" y="${s0[1] + 24}" font-size="12" font-weight="800" letter-spacing="1.5" fill="#fff">START</text>${flag}`;
+  const pr = park.properties, st = byName[pr.nearest], a6 = valueAt(st, 'WD', 'AQI', 6)[0], n6 = valueAt(st, 'WD', 'NO2', 6)[0], n8 = valueAt(st, 'WD', 'NO2', 8)[0];
+  const ov = (k, v, unit, dd) => `<div class="ov"><div class="k">${k}</div><div class="v">${v}${unit ? `<sup>${unit}</sup>` : ''}</div><div class="d">${dd}</div></div>`;
+  document.getElementById('routeStats').innerHTML = ov(L('Loop 一圈', 'Loop'), pr.perimeter_km.toFixed(2), 'km', L('大安森林公園外圈', 'Daan Forest Park outer loop'))
+    + ov('AQI 06:00', a6 === null ? '—' : Math.round(a6), '', `${DT('WD')}・${PN(pr.nearest)}`)
+    + ov('NO₂ 08 vs 06', n6 && n8 ? (n8 >= n6 ? '+' : '') + Math.round((n8 / n6 - 1) * 100) : '—', '%', L('早一點出門差多少', 'what going earlier saves'));
+  document.getElementById('heroRouteCap').textContent = L(`路線＝大安森林公園的 OpenStreetMap 範圍邊界（示意一圈的距離）；數值是最近測站 ${pr.nearest}（約 ${pr.nearest_km} km）的平日平均，不是現場實測。`,
+    `Route = Daan Forest Park’s OpenStreetMap boundary (to show one lap’s distance); values are weekday means at the nearest station, ${PN(pr.nearest)} (about ${pr.nearest_km} km away), not measured on site.`);
+}
+
+// "Today" card: the current Taipei hour, the 12-station mean for that weekday type, and the better hours of the day
+function renderAdvice() {
+  const now = taipeiNow(), dt = now.wd === 0 || now.wd === 6 ? 'WE' : 'WD', h = now.h;
+  const v = cityMean(dt, 'AQI', h), idx = v === null ? -1 : BREAKS.AQI.filter(b => v >= b).length, col = idx < 0 ? '#bdbdbd' : AQI_RAMP[idx];
+  const best = [...Array(24).keys()].filter(x => x >= 5 && x <= 22).map(x => ({ x, a: cityMean(dt, 'AQI', x) })).filter(o => o.a !== null)
+    .sort((a, b) => a.a - b.a).slice(0, 3).map(o => o.x).sort((a, b) => a - b);
+  const n = cityMean(dt, 'NO2', h), n3 = cityMean(dt, 'NO2', 3), peak = [7, 8, 9, 17, 18, 19].includes(h);
+  const tip = n === null ? '' : peak ? L(`現在是上下班尖峰，NO₂（和車流相關）約 <b>${n.toFixed(1)} ppb</b>，比凌晨 03 時高 ${Math.round((n / n3 - 1) * 100)}%。`,
+      `It is rush hour: NO₂ (traffic-related) is about <b>${n.toFixed(1)} ppb</b>, ${Math.round((n / n3 - 1) * 100)}% higher than at 03:00. `)
+    : L(`現在不是上下班尖峰，NO₂ 約 <b>${n.toFixed(1)} ppb</b>。`, `It is not rush hour; NO₂ is about <b>${n.toFixed(1)} ppb</b>. `);
+  const target = best.find(x => x > h) ?? best[0];
+  const hrs = best.map(x => String(x).padStart(2, '0'));
+  document.getElementById('advice').innerHTML = `<div class="badge" style="background:${col}2e"><b>${v === null ? '—' : Math.round(v)}</b><span>AQI</span></div>
+    <div><h3>${L(`現在 ${hh(h)}・${DT(dt)}｜空氣${idx < 0 ? '無資料' : AQI_NAMES[idx]}`, `Now ${hh(h)} · ${DT(dt)} | Air: ${idx < 0 ? 'no data' : AQI_NAMES[idx]}`)}</h3>
+      <p>${tip}${L(`這一天 AQI 較低的時段是 <b>${hrs.join('、')} 時</b>。`, `The lower-AQI hours today are <b>${hrs.map(x => x + ':00').join(', ')}</b>.`)}</p>
+      <div class="note">${L('12 站平均；依 2026/09/17–10/16 同一星期類型、同一小時的平均推算，不是即時預報。', '12-station mean, estimated from the same day type and hour over 2026/09/17–10/16; not a live forecast.')}</div></div>
+    <button id="adviceGo">${L(`在地圖上看 ${hh(target)} →`, `See ${hh(target)} on the map →`)}</button>`;
+  document.getElementById('adviceGo').onclick = () => { state.dt = dt; state.station = null; showApp(); setHour(target); };
+}
+
+// ---- Views: intro <-> map ----
+const appEl = document.getElementById('app'), introEl = document.getElementById('intro');
+let mapFitted = false;
+function showApp() {
+  introEl.hidden = true; appEl.hidden = false;
+  if (typeof revealBar === 'function') { revealBar(); hideBarSoon(2500); }   // show the bar briefly, then tuck it away
+  if (location.hash !== '#map') history.replaceState(null, '', '#map');
+  requestAnimationFrame(() => {
+    map.resize();
+    if (!mapFitted) { mapFitted = true; startView(); }
+    else if (!flight) landAtNtut();          // every return from the home page starts again at the default view (Taipei Tech)
+  });
+}
+function showIntro() {
+  if (typeof endTour === 'function' && tour) endTour();
+  appEl.hidden = true; introEl.hidden = false;
+  history.replaceState(null, '', '#');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+// home page links (研究故事, 資料限制, 往下看資料) glide down instead of jumping
+introEl.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = e => {
+  const t = document.querySelector(a.getAttribute('href')); if (!t) return;
+  e.preventDefault();
+  const y0 = scrollY;
+  t.scrollIntoView({ behavior: REDUCED_MOTION ? 'auto' : 'smooth', block: 'start' });
+  setTimeout(() => { if (scrollY === y0 && Math.abs(t.getBoundingClientRect().top) > 2) t.scrollIntoView({ block: 'start' }); }, 600);   // browsers without smooth scrolling still get there
+});
+
+// ---- Top bar: auto-hides on desktop, comes back when the pointer reaches the top edge or the handle ----
+const barEl = appEl.querySelector('.topbar');
+let barTimer = null;
+const canAutoHide = () => matchMedia('(min-width:761px) and (hover:hover)').matches;
+function setBar(show) { appEl.classList.toggle('barHidden', !show && canAutoHide()); }
+function hideBarSoon(ms) {
+  clearTimeout(barTimer);
+  barTimer = setTimeout(() => { if (!barEl.matches(':hover') && !barEl.querySelector(':focus-visible')) setBar(false); }, ms);
+}
+function revealBar() { clearTimeout(barTimer); setBar(true); }
+barEl.addEventListener('mouseenter', revealBar);
+barEl.addEventListener('mouseleave', () => hideBarSoon(700));
+barEl.addEventListener('focusin', revealBar);                       // keyboard users can always reach it
+barEl.addEventListener('focusout', () => hideBarSoon(700));
+document.getElementById('tbPeek').addEventListener('mouseenter', () => { revealBar(); hideBarSoon(1500); });
+document.getElementById('tbPeek').onclick = () => { revealBar(); hideBarSoon(2500); };
+document.addEventListener('mousemove', e => {
+  if (!appEl.hidden && appEl.classList.contains('barHidden') && e.clientY <= 10) { revealBar(); hideBarSoon(1500); }
+});
+addEventListener('resize', () => { if (!canAutoHide()) setBar(true); });
+
+// ---- Side buttons: small hop on hover + a pink glow that follows the pointer ----
+document.querySelectorAll('.panelToggle,.edgeBtn').forEach(b => {
+  b.addEventListener('pointerenter', () => { b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); });
+  b.addEventListener('animationend', () => b.classList.remove('hop'));
+  b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect();
+    b.style.setProperty('--mx', `${e.clientX - r.left}px`); b.style.setProperty('--my', `${e.clientY - r.top}px`); });
+});
+document.querySelectorAll('.enterMap').forEach(b => b.onclick = showApp);
+document.getElementById('brandHome').onclick = e => { e.preventDefault(); showIntro(); };   // the brand is the way back to the story page
+
+// ---- Collapsible side panels (desktop) ----
+function setPanel(side, open) {
+  appEl.classList.toggle(side === 'left' ? 'leftClosed' : 'rightClosed', !open);
+  document.getElementById(side === 'left' ? 'toggleLeft' : 'toggleRight').setAttribute('aria-pressed', open);
+  setTimeout(() => map.resize(), 280);              // after the grid transition
+}
+const isOpen = side => !appEl.classList.contains(side === 'left' ? 'leftClosed' : 'rightClosed');
+document.getElementById('toggleLeft').onclick = () => setPanel('left', !isOpen('left'));
+document.getElementById('toggleRight').onclick = () => setPanel('right', !isOpen('right'));
+document.getElementById('closeLeft').onclick = () => setPanel('left', false);
+document.getElementById('closeRight').onclick = () => setPanel('right', false);
+document.getElementById('openLeft').onclick = () => setPanel('left', true);
+document.getElementById('openRight').onclick = () => setPanel('right', true);
+if (matchMedia('(min-width:761px) and (max-width:1100px)').matches) setPanel('left', false);   // narrow screens: keep the map visible
+// time bar: collapse to strip + slider (remembered on this device only)
+const tbEl = document.getElementById('timeBar'), tbBtn = document.getElementById('tbToggle');
+function setTimeBarMini(mini) {
+  tbEl.classList.toggle("tbMini", mini); tbBtn.setAttribute('aria-expanded', !mini); tbBtn.title = mini ? L('展開時間軸', 'Expand the time bar') : L('收合時間軸', 'Collapse the time bar');
+  try { localStorage.setItem('runner-air-timebar-mini', mini ? '1' : '0'); } catch (e) {}
+}
+tbBtn.onclick = () => setTimeBarMini(!tbEl.classList.contains("tbMini"));
+try { if (localStorage.getItem('runner-air-timebar-mini') === '1') setTimeBarMini(true); } catch (e) {}
+
+// ---- Bottom drawer (phone) ----
+document.getElementById('sheetTabs').onclick = e => {
+  const t = e.target.dataset.tab; if (!t) return;
+  appEl.dataset.tab = t; appEl.classList.remove('sheetPeek');
+  for (const b of document.querySelectorAll('#sheetTabs button')) b.setAttribute('aria-pressed', b.dataset.tab === t);
+};
+document.getElementById('sheetHandle').onclick = () => appEl.classList.toggle('sheetPeek');
+if (matchMedia('(max-width:760px)').matches) appEl.classList.add('sheetPeek');   // phone: start with the map, drawer collapsed
+
+// ---- My location controls ----
+const distSel = document.getElementById('distSel');
+function renderDistricts() {
+  const v = distSel.value;
+  distSel.innerHTML = `<option value="">${L('行政區', 'District')}</option>` + DISTRICTS.map(d => `<option value="${d.name}">${PN(d.name)}</option>`).join('');
+  distSel.value = v;
+}
+renderDistricts();
+distSel.onchange = () => { const d = DISTRICTS.find(x => x.name === distSel.value); if (d) setMyLoc(d.c, d.name, ['行政區中心', 'district centre']); };
+document.getElementById('locClear').onclick = () => { distSel.value = ''; setMyLoc(null, ''); };
+document.getElementById('locBtn').onclick = () => {
+  const info = document.getElementById('locInfo');
+  if (!navigator.geolocation) { info.textContent = L('這個瀏覽器不支援定位，請改用行政區。', 'This browser cannot locate you; choose a district instead.'); return; }
+  info.textContent = L('定位中…', 'Locating…');
+  navigator.geolocation.getCurrentPosition(p => {
+    const pt = [+p.coords.longitude.toFixed(5), +p.coords.latitude.toFixed(5)];
+    if (!inTaipei(pt)) { info.textContent = L('你目前不在臺北市範圍內，這張圖只有臺北市的資料。請改用行政區。', 'You are outside Taipei City, and this map only has Taipei data. Choose a district instead.'); return; }
+    const acc = Math.round(p.coords.accuracy);
+    distSel.value = ''; setMyLoc(pt, '我的位置', [`GPS，誤差約 ${acc} m`, `GPS, ±${acc} m`]);
+  }, err => { info.textContent = L(`無法取得位置（${err.code === 1 ? '未允許定位' : '定位失敗'}），請改用行政區。`, `Could not get your location (${err.code === 1 ? 'permission denied' : 'failed'}); choose a district instead.`); }, { enableHighAccuracy: false, timeout: 10000 });
+};
+
+// ---- Find places and the nearest upcoming hour for an AQI category ----
+// "Upcoming" counts from the current Taipei clock time; values are the 30-day hour means, not a forecast.
+const taipeiNow = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', hourCycle: 'h23',
+  weekday: 'short', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { h: +p.hour, m: p.minute, wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) }; };
+let aqiPick = null;
+function renderAqiFind() {
+  document.getElementById('aqiFind').innerHTML = AQI_NAMES.map((n, i) =>
+    `<button data-c="${i}"><span class="dot" style="background:${AQI_RAMP[i]};width:8px;height:8px;margin-right:4px"></span>${n}</button>`).join('');
+  for (const b of document.querySelectorAll('#aqiFind button')) b.setAttribute('aria-pressed', +b.dataset.c === aqiPick);
+  const out = document.getElementById('aqiFindOut');
+  if (aqiPick === null) { out.innerHTML = ''; return; }
+  const now = taipeiNow(), hits = [];
+  for (const s of D.stations) for (let k = 0; k < 24; k++) {
+    const h = (now.h + k) % 24, day = (now.wd + Math.floor((now.h + k) / 24)) % 7, dt = day === 0 || day === 6 ? 'WE' : 'WD';
+    const v = valueAt(s, dt, 'AQI', h)[0];
+    if (v !== null && BREAKS.AQI.filter(x => v >= x).length === aqiPick) { hits.push({ s, h, dt, k, v }); break; }
+  }
+  hits.sort((a, b) => a.k - b.k || a.v - b.v);
+  const clock = `${String(now.h).padStart(2, '0')}:${now.m}`;
+  out.innerHTML = `<div class="note">${L(`現在 ${clock}（臺北時間）起，各測站最近一次「${AQI_NAMES[aqiPick]}」的時段：`, `From now (${clock} Taipei time), the next “${AQI_NAMES[aqiPick]}” hour at each station:`)}</div>` +
+    (hits.length ? hits.slice(0, 12).map((x, i) => `<button data-i="${i}"><span>${PN(x.s.name)}</span><span class="num">${x.k === 0 ? L('現在', 'now') : L(`${hh(x.h)}（${x.k} 小時後）`, `${hh(x.h)} (in ${x.k} h)`)}・AQI ${Math.round(x.v)}</span></button>`).join('')
+      : `<div style="margin-top:4px">${L('9/17–10/16 的同時段平均中，沒有任何測站出現這個等級。', 'No station reaches this level in the 9/17–10/16 hourly means.')}</div>`) +
+    `<div class="note" style="margin-top:4px">${L('依 2026/09/17–10/16 同一小時的平均推算，不是即時預報。', 'Estimated from same-hour means over 2026/09/17–10/16; not a live forecast.')}</div>`;
+  out.onclick = e => {
+    const b = e.target.closest('button[data-i]'); if (!b) return;
+    const x = hits[+b.dataset.i];
+    state.pol = 'AQI'; state.dt = x.dt; state.station = x.s.name; setHour(x.h);
+    map.easeTo({ center: [x.s.lon, x.s.lat], zoom: Math.max(map.getZoom(), 13), duration: 600 });
+    new maplibregl.Popup({ offset: 14 }).setLngLat([x.s.lon, x.s.lat]).setHTML(stationPopup(x.s)).addTo(map);
+  };
+}
+document.getElementById('aqiFind').onclick = e => { const b = e.target.closest('button'); if (!b) return; const c = +b.dataset.c; aqiPick = aqiPick === c ? null : c; renderAqiFind(); };
+
+// Phone car-flow scale (fixed content; shown by the .vdOn class while the layer is on)
+const renderVdLegend = () => document.getElementById('mVdLegend').innerHTML =
+  `<div class="note" style="margin-bottom:3px">${L('道路車流量（輛／時）　有顏色＝有量測，沒顏色＝沒有資料', 'Road traffic (vehicles/h) · coloured = measured, uncoloured = no data')}</div>
+   <div class="bar">${VD_RAMP.map(c => `<span style="background:${c}"></span>`).join('')}</div>
+   <div class="ticks num"><span>${L('少', 'low')}</span>${VD_BREAKS.map(b => `<span>${b.toLocaleString()}</span>`).join('')}<span>${L('多', 'high')}</span></div>`;
+renderVdLegend();
+
+// Browsers restore checkbox states on reload; make every box show the state the page actually starts in
+for (const [id, key] of [['poiShop', 'shop'], ['poiClosed', 'closed'], ['poiFactory', 'factory'], ['poiMrt', 'mrt'], ['poiVd', 'vd'], ['poiFlow', 'flow'], ['poiWalk', 'walk'], ['poiPark', 'park'], ['poiTree', 'tree']])
+  document.getElementById(id).checked = poiOn[key];
+document.getElementById('surfaceOn').checked = state.surface;
+document.getElementById('trimEnds').checked = true;
+
+loadRoute(); analyzeRoute();
+if (state.route.length) document.getElementById('mySec').open = true;     // a saved route: show it
+renderPanel(); renderSources(); renderIntro(); renderAqiFind();
+if (location.hash === '#map') showApp();
+
+// ---- Opening flight (first visit): Taiwan -> northern Taiwan -> Taipei City -> Taipei Tech ----
+// Each step flies, waits for the basemap tiles (6 s for the first jump, 3.5 s after), shows a place card, then holds.
+// Every later visit starts directly at Taipei Tech; reduced motion jumps there with no animation.
+const NTUT = [121.53469, 25.04306];            // 國立臺北科技大學, OSM relation 4790876 (Nominatim centre)
+const NTUT_ZOOM = 15.4, FLY_KEY = 'runner-air-flown';
+const FLY_STEPS = [
+  { c: [120.96, 23.68], z: 6.5, en: 'Taiwan', zh: '臺灣' },
+  { c: [121.50, 25.02], z: 9.2, en: 'Northern Taiwan', zh: '北臺灣' },
+  { c: [121.565, 25.075], z: 11.4, en: 'Taipei City', zh: '臺北市' },
+  { c: NTUT, z: NTUT_ZOOM, en: 'Taipei Tech', zh: '國立臺北科技大學' }];
+let flight = null, ntutMarker = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 'idle' = every visible tile loaded and drawn (areTilesLoaded() is already true before a jump requests new tiles)
+const tilesReady = max => new Promise(r => { const t = setTimeout(r, max); map.once('idle', () => { clearTimeout(t); r(); }); map.triggerRepaint(); });
+// keep the landing point clear of the floating cards (same padding the planner uses)
+const landOffset = () => { const p = typeof mapPadding === 'function' ? mapPadding() : { left: 0, right: 0, top: 0, bottom: 0 };
+  return [(p.left - p.right) / 2, (p.top - p.bottom) / 2]; };
+const flown = () => { try { return localStorage.getItem(FLY_KEY) === '1'; } catch (e) { return false; } };
+function landAtNtut() { map.easeTo({ center: NTUT, zoom: NTUT_ZOOM, bearing: 0, pitch: 0, offset: landOffset(), duration: 0 }); showNtutMark(); }
+function showNtutMark() {
+  if (ntutMarker) ntutMarker.remove();
+  const el = document.createElement('div'); el.className = 'ntutMark';
+  el.innerHTML = `<i class="dot"></i><span>${L('國立臺北科技大學・從這裡開始', 'Taipei Tech · start here')}</span>`;
+  ntutMarker = new maplibregl.Marker({ element: el, anchor: 'left', offset: [-7, 0] }).setLngLat(NTUT).addTo(map);
+  const drop = () => { if (ntutMarker) { ntutMarker.remove(); ntutMarker = null; } };
+  setTimeout(drop, 9000); map.once('click', drop);
+}
+function startView() {
+  const go = () => { if (!REDUCED_MOTION && !flown()) playFlight().then(maybeTour); else { landAtNtut(); maybeTour(); } };
+  map.getSource('stations') ? go() : map.once('load', () => setTimeout(go, 50));     // the stations source exists only after 'load'
+}
+async function playFlight() {
+  if (flight) return;
+  const run = flight = { stop: false, wake: null }, fx = document.getElementById('flyFx');
+  const card = fx.querySelector('.flyCard'), dots = fx.querySelectorAll('.flyDots i');
+  // hide every layer of ours (districts, stations, routes, traffic…) so only the basemap flies; restored afterwards
+  const vis = map.getStyle().layers.filter(l => l.source && l.source !== 'openmaptiles').map(l => [l.id, map.getLayoutProperty(l.id, 'visibility') || 'visible']);
+  vis.forEach(([l]) => map.setLayoutProperty(l, 'visibility', 'none'));
+  document.querySelectorAll('.maplibregl-popup').forEach(p => p.remove());
+  if (ntutMarker) { ntutMarker.remove(); ntutMarker = null; }
+  appEl.classList.add('flying'); fx.hidden = false; fx.classList.remove('moving');
+  dots.forEach(d => d.classList.remove('on'));
+  document.getElementById('flySkip').textContent = L('略過動畫 ›', 'Skip ›');
+  const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;      // slow start, fast middle, soft landing
+  try {
+    for (let i = 0; i < FLY_STEPS.length && !run.stop; i++) {
+      const s = FLY_STEPS[i], last = i === FLY_STEPS.length - 1;
+      card.classList.remove('show');
+      if (i === 0) map.jumpTo({ center: s.c, zoom: s.z, bearing: 0, pitch: 0 });
+      else {
+        fx.classList.add('moving');
+        await new Promise(r => { run.wake = r; map.once('moveend', r);
+          map.flyTo({ center: s.c, zoom: s.z, duration: last ? 2300 : 1600, curve: 1.25, easing: ease, essential: true, offset: last ? landOffset() : [0, 0] }); });
+        fx.classList.remove('moving');
+      }
+      if (run.stop) break;
+      await Promise.race([tilesReady(i === 0 ? 6000 : 3500), new Promise(r => { run.wake = r; })]);   // the first jump needs a whole new tile set
+      if (run.stop) break;
+      card.querySelector('.flyStep').textContent = `${String(i + 1).padStart(2, '0')} / ${String(FLY_STEPS.length).padStart(2, '0')}`;
+      card.querySelector('.flyEn').textContent = s.en;
+      card.querySelector('.flyZh').textContent = s.zh;
+      dots.forEach((d, j) => d.classList.toggle('on', j <= i));
+      void card.offsetWidth; card.classList.add('show');
+      await Promise.race([sleep(last ? 1400 : 1000), new Promise(r => { run.wake = r; })]);
+    }
+  } finally {
+    if (run.stop) map.stop();
+    vis.forEach(([l, v]) => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', v));
+    appEl.classList.remove('flying'); fx.hidden = true; card.classList.remove('show');
+    flight = null;
+    try { localStorage.setItem(FLY_KEY, '1'); } catch (e) {}
+    landAtNtut(); refreshMap();
+    if (typeof revealBar === 'function') { revealBar(); hideBarSoon(2500); }
+  }
+}
+document.getElementById('flySkip').onclick = () => { if (flight) { flight.stop = true; flight.wake && flight.wake(); } };
+document.getElementById('flyReplay').onclick = () => { if (matchMedia('(max-width:760px)').matches) appEl.classList.add('sheetPeek'); playFlight(); };
+
+// ---- First-visit tour (after the opening flight): left card, centre (map, tiles, time bar), right card ----
+// Desktop: left / centre / right. Phone: top switches + tiles / time bar / bottom drawer.
+const TOUR_KEY = 'runner-air-toured';
+const toured = () => { try { return localStorage.getItem(TOUR_KEY) === '1'; } catch (e) { return false; } };
+const isPhone = () => matchMedia('(max-width:760px)').matches;
+function tourSteps() {
+  return isPhone() ? [
+    { sel: ['#topControls', '#nowWrap'], where: L('上方', 'Top'), t: L('切換與數據卡', 'Switches & tiles'),
+      b: L('上方切換污染物（<b>AQI、NO₂、PM2.5、O₃</b>）與<b>平日／假日</b>。下面的數據卡顯示目前地點或路線的空氣、樹蔭、人行道與車流。',
+        'Switch the pollutant (<b>AQI, NO₂, PM2.5, O₃</b>) and <b>weekday / weekend</b> at the top. The tiles below show air, trees, sidewalks and traffic for your location or route.') },
+    { sel: ['#timeBar'], where: L('中間', 'Middle'), t: L('時間軸', 'Time bar'),
+      b: L('拖動滑桿或按 ▶ 換時段，地圖跟著變。色格<b>綠色＝當天空氣較好</b>的時段，上方黑點是最好的 3 個小時。', 'Drag the slider or press ▶ to change the hour; the map follows. <b>Green cells = the cleaner hours of the day</b>; dots mark the best 3.') },
+    { sel: ['#sheetBar'], where: L('下方', 'Bottom'), t: L('路線規劃・圖層與時段', 'Route planner · Layers & time'),
+      b: L('點這裡展開抽屜：「<b>路線規劃</b>」設定起終點、算出推薦路線；「<b>圖層與時段</b>」開關人行道、樹蔭、車流等圖層。', 'Open the drawer here: <b>Route planner</b> sets a start and finish and finds a recommended route; <b>Layers & time</b> turns sidewalks, shade, traffic and more on or off.') }]
+  : [
+    { sel: ['#leftPanel'], where: L('左側', 'Left'), t: L('圖層與時段', 'Layers & time'),
+      b: L('勾選要看的圖層：<b>空氣推估面、人行道、樹蔭、公園、商圈市集、車流、捷運人流</b>。下面還能依空品等級找時段、看 24 小時變化與資料來源。',
+        'Choose what to show: <b>air estimate, sidewalks, tree shade, parks, markets, traffic, MRT crowds</b>. Below, find hours by AQI level and see the 24-hour profile and data sources.') },
+    { sel: ['#topControls', '#nowWrap', '#timeBar'], where: L('中間', 'Centre'), t: L('地圖、數據卡與時間軸', 'Map, tiles & time bar'),
+      b: L('上方切換污染物與<b>平日／假日</b>；左上數據卡顯示目前地點或路線的空氣、樹蔭、人行道、車流。下方<b>時間軸</b>拖動或按 ▶ 換時段，綠色格＝當天空氣較好的時段。點地圖上的測站可看詳細數值。',
+        'Switch the pollutant and <b>weekday / weekend</b> at the top; the tiles show air, trees, sidewalks and traffic for your location or route. Drag the <b>time bar</b> or press ▶ to change the hour; green cells = the cleaner hours. Click a station on the map for details.') },
+    { sel: ['#rightPanel'], where: L('右側', 'Right'), t: L('路線規劃', 'Route planner'),
+      b: L('設定<b>起點</b>（點地圖、GPS 或行政區）與<b>終點</b>，勾選在意的條件（空氣、樹蔭、人行道、避開車流／人潮／商圈），按「<b>規劃路線</b>」比較推薦路線與最短路線。',
+        'Set a <b>start</b> (click the map, GPS or a district) and a <b>finish</b>, tick what matters (air, shade, sidewalks, avoiding traffic / crowds / markets), then press <b>Plan route</b> to compare the recommended and shortest routes.') }];
+}
+let tour = null;
+function placeTour() {
+  if (!tour) return;
+  const el = document.getElementById('tour'), box = el.getBoundingClientRect(), s = tour.steps[tour.i], pad = 8;
+  const rs = s.sel.map(q => document.querySelector(q)).filter(e => e && e.offsetParent !== null).map(e => e.getBoundingClientRect());
+  if (!rs.length) return;
+  const r = { l: Math.min(...rs.map(x => x.left)) - box.left - pad, t: Math.min(...rs.map(x => x.top)) - box.top - pad,
+    r: Math.max(...rs.map(x => x.right)) - box.left + pad, b: Math.max(...rs.map(x => x.bottom)) - box.top + pad };
+  Object.assign(el.querySelector('.tourHole').style, { left: r.l + 'px', top: r.t + 'px', width: r.r - r.l + 'px', height: r.b - r.t + 'px' });
+  // the tip goes beside the hole if it fits (right, left, below, above), otherwise in the middle of it
+  const tip = el.querySelector('.tourTip'), tw = tip.offsetWidth, th = tip.offsetHeight, W = box.width, H = box.height, m = 16, gap = 22;
+  const clampY = y => Math.max(m, Math.min(H - th - m, y)), clampX = x => Math.max(m, Math.min(W - tw - m, x));
+  const spots = [[r.r + gap, clampY(r.t + 24)], [r.l - gap - tw, clampY(r.t + 24)], [clampX(r.l), r.b + gap], [clampX(r.l), r.t - gap - th]];
+  const inBox = ([x, y]) => x >= m && y >= m && x + tw <= W - m && y + th <= H - m;
+  // next best: against the screen edge on the wider dimmed side, if it covers little of the highlight
+  const side = W - r.r > r.l ? [W - tw - m, clampY((r.t + r.b - th) / 2)] : [m, clampY((r.t + r.b - th) / 2)];
+  const cover = Math.max(0, Math.min(side[0] + tw, r.r) - Math.max(side[0], r.l));
+  const fit = spots.find(inBox) || (cover < tw * 0.3 ? side : [clampX((r.l + r.r - tw) / 2), clampY((r.t + r.b - th) / 2)]);
+  tip.style.left = fit[0] + 'px'; tip.style.top = fit[1] + 'px';
+}
+function renderTour() {
+  const el = document.getElementById('tour'), s = tour.steps[tour.i], n = tour.steps.length, last = tour.i === n - 1;
+  el.querySelector('.tourStep').textContent = `${String(tour.i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}・${s.where}`;
+  el.querySelector('#tourTitle').textContent = s.t;
+  el.querySelector('.tourBody').innerHTML = s.b;
+  el.querySelector('.tourSkip').textContent = L('略過', 'Skip');
+  el.querySelector('.tourPrev').textContent = L('上一步', 'Back');
+  el.querySelector('.tourPrev').hidden = tour.i === 0;
+  el.querySelector('.tourNext').textContent = last ? L('開始使用', 'Start') : L('下一步', 'Next');
+  el.querySelector('.tourDots').innerHTML = tour.steps.map((_, j) => `<i class="${j === tour.i ? 'on' : ''}"></i>`).join('');
+  placeTour();
+  el.querySelector('.tourNext').focus({ preventScroll: true });
+}
+function startTour() {
+  if (tour || flight || appEl.hidden) return;
+  document.querySelectorAll('.maplibregl-popup').forEach(p => p.remove());
+  const closed = { left: !isOpen('left'), right: !isOpen('right') };
+  if (!isPhone()) { if (closed.left) setPanel('left', true); if (closed.right) setPanel('right', true); }
+  else appEl.classList.add('sheetPeek');                       // phone: drawer collapsed so its tabs are visible
+  tour = { i: 0, steps: tourSteps(), closed, timer: setInterval(placeTour, 250) };    // follows panels / top bar as they move
+  document.getElementById('tour').hidden = false;
+  renderTour();
+}
+function endTour() {
+  if (!tour) return;
+  clearInterval(tour.timer);
+  if (!isPhone()) { if (tour.closed.left) setPanel('left', false); if (tour.closed.right) setPanel('right', false); }
+  tour = null; document.getElementById('tour').hidden = true;
+  try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {}
+}
+function tourGo(d) { if (!tour) return; const j = tour.i + d; if (j < 0) return; if (j >= tour.steps.length) { endTour(); return; } tour.i = j; renderTour(); }
+document.querySelector('#tour .tourNext').onclick = () => tourGo(1);
+document.querySelector('#tour .tourPrev').onclick = () => tourGo(-1);
+document.querySelector('#tour .tourSkip').onclick = endTour;
+document.addEventListener('keydown', e => { if (!tour) return;
+  if (e.key === 'Escape') endTour(); else if (e.key === 'ArrowRight') tourGo(1); else if (e.key === 'ArrowLeft') tourGo(-1); });
+addEventListener('resize', placeTour);
+const maybeTour = () => { if (!toured()) setTimeout(startTour, 450); };
+document.getElementById('tourReplay').onclick = () => startTour();
+LANG_HOOKS.push(() => { if (tour) { tour.steps = tourSteps(); renderTour(); } });
+
+// ---- Language: re-render everything the scripts write (planner.js adds its own hook) ----
+LANG_HOOKS.push(() => {
+  renderDistricts(); renderLocInfo(); renderVdLegend(); renderAqiFind(); renderSources(); renderIntro(); renderPanel();
+  setTimeBarMini(tbEl.classList.contains('tbMini'));
+  const fp = document.getElementById('flowPause'); fp.textContent = flowPaused ? L('繼續動畫', 'Resume animation') : L('暫停動畫', 'Pause animation');
+  if (map.getLayer('stations-label')) map.setLayoutProperty('stations-label', 'text-field', stationLabelExpr());
+  if (map.getSource('stations')) refreshMap();
+  document.querySelectorAll('.maplibregl-popup').forEach(p => p.remove());   // open popups were written in the old language
+});
+document.querySelectorAll('.langSw').forEach(g => g.onclick = e => { const b = e.target.closest('button[data-lang]'); if (b) setLang(b.dataset.lang); });
+translateStatic();
+</script>
+<script src="planner.js"></script>
+</body>
+</html>
