@@ -106,6 +106,8 @@
   .chartFig figcaption{font-size:12.5px;color:var(--ink-2);font-weight:600;margin-bottom:6px}
   .chartFig svg{width:100%;height:auto;display:block}
   #heroChart{cursor:crosshair;touch-action:pan-y;outline:none}
+  .ncBar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .ncNote{margin:8px 0 0;font-size:12.5px;line-height:1.7;color:var(--ink-3)}
   #heroChart:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:8px}
   #heroChart .ncLine{stroke-dasharray:1;stroke-dashoffset:0;transition:stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1)}
   #heroChart .ncLine.ncHidden{stroke-dashoffset:1}
@@ -293,32 +295,49 @@
   .chip{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;vertical-align:middle}
   #surfBadge{background:rgba(255,255,255,.92);border-radius:999px;padding:5px 12px;font-size:11.5px;color:var(--ink-3);box-shadow:var(--shadow);pointer-events:none}
   #timeBar{left:calc(var(--padL) + (100% - var(--padL) - var(--padR)) / 2);bottom:14px;transform:translateX(-50%);
-    width:min(580px,calc(100% - var(--padL) - var(--padR) - 70px));background:var(--white);border-radius:20px;padding:14px 18px;box-shadow:var(--shadow-lg);transition:left .28s ease,width .28s ease}
-  .hourrow{display:flex;align-items:center;gap:12px}
-  #hour{flex:1;min-width:0;accent-color:var(--accent)}
-  #hourLabel{font-family:var(--num);font-weight:800;font-size:24px;min-width:74px;text-align:right}
-  #play{border:none;background:var(--accent);color:#fff;border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:12px;flex:none;box-shadow:0 4px 12px rgba(255,46,147,.35)}
-  #presetSeg{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}
-  #presetSeg button{border:none;background:var(--mist);color:var(--ink-2);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer}
-  #presetSeg button[aria-pressed="true"]{background:var(--ink);color:#fff}
-  #bestHead{margin-bottom:6px}
-  #bestHead b{color:var(--ink);font-weight:700}
-  #bestStrip{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;margin-bottom:10px}
-  #bestStrip button{height:16px;border:none;border-radius:4px;padding:0;cursor:pointer;position:relative}
-  #bestStrip button.now{outline:2px solid var(--accent);outline-offset:1px}
-  #bestStrip button.best::after{content:"";position:absolute;left:50%;top:-6px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ink)}
-  #bestStrip button.na{background:repeating-linear-gradient(45deg,#e7e8ec 0 3px,#f6f6f8 3px 6px)}
+    width:min(900px,calc(100% - var(--padL) - var(--padR) - 70px));background:var(--white);border-radius:20px;padding:14px 18px 12px;box-shadow:var(--shadow-lg);transition:left .28s ease,width .28s ease}
+  /* time bar = AQI bar chart: one bar per hour (height = value, colour = green / yellow / red), line over the tops */
+  /* hour + caption on the left, selectors on the right; they wrap onto two rows only when the bar is narrow */
+  .tbHead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+  .tbTop{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 240px}
+  .tbHead .tbChips{margin-top:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+  .tbHead .tbChips > *{flex:none}
+  #play{border:none;background:var(--ink);color:#fff;border-radius:50%;width:38px;height:38px;cursor:pointer;font-size:12px;flex:none}
+  #play:hover{background:var(--accent)}
+  #hourLabel{font-family:var(--num);font-weight:800;font-size:28px;line-height:1;flex:none}
+  .tbSub{font-size:13px;color:var(--ink-3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tbChips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center}
+  .tseg{display:inline-flex;background:var(--mist);border-radius:999px;padding:3px;gap:2px}
+  .tseg button{border:none;background:transparent;color:var(--ink-2);border-radius:999px;padding:5px 10px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .tseg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .findBtn{margin-left:auto;flex:none;border:1.5px solid #2e9b5f;background:#fff;color:#1f7a47;border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .findBtn:hover{background:#e9f7ef} .findBtn[aria-pressed="true"]{background:#2e9b5f;color:#fff}
+  #tbChart{position:relative;margin-top:10px;height:96px}
+  #tbSvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;cursor:pointer}
+  #tbSvg .bar{transition:y .35s ease,height .35s ease,fill .35s ease}
+  #tbTip{position:absolute;bottom:100%;transform:translateX(-50%);margin-bottom:4px;background:var(--ink);color:#fff;font-size:12px;padding:5px 9px;border-radius:8px;white-space:nowrap;pointer-events:none;z-index:2}
+  #hour{display:block;width:100%;margin:2px 0 0;accent-color:var(--ink)}
+  .tbAxis{position:relative;height:16px;font-size:11px;color:var(--ink-3)}
+  .tbAxis span{position:absolute;top:0;transform:translateX(-50%)}
+  #tbLegend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:12px;color:var(--ink-2);margin-top:6px}
+  #tbLegend b{font-weight:800;color:var(--ink)} #tbLegend i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-1px}
+  #tbBestNote{margin-top:4px;color:#1f7a47}
+  .neonScale{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+  .neonScale i{width:96px !important;height:9px !important;border-radius:5px !important;margin:0 !important;
+    background:linear-gradient(90deg,#ff2e93,rgb(213,108,155),#9ea0a6);box-shadow:-8px 0 10px rgba(255,46,147,.55)}
   /* collapsible time bar: collapsed keeps the colour strip + slider; hovering (mouse) lifts it and shows everything */
   .tbToggle{position:absolute;top:-13px;left:50%;transform:translateX(-50%);width:46px;height:22px;border:none;border-radius:999px;background:var(--white);box-shadow:var(--shadow);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
   .tbToggle span{width:8px;height:8px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:translateY(-2px) rotate(45deg);transition:transform .2s ease}
   #timeBar.tbMini .tbToggle span{transform:translateY(2px) rotate(-135deg)}
   #timeBar{transition:left .28s ease,width .28s ease,box-shadow .2s ease,translate .2s ease}
   #timeBar.tbMini{padding-top:12px;padding-bottom:10px}
-  #timeBar.tbMini #bestHead,#timeBar.tbMini #presetSeg,#timeBar.tbMini #mVdLegend{display:none}
-  #timeBar.tbMini #bestStrip{margin-bottom:8px}
+  /* collapsed: hour + bars + slider only (bars shorter); hovering shows the selectors, axis and legend again */
+  #timeBar.tbMini .tbChips,#timeBar.tbMini #tbLegend,#timeBar.tbMini .tbAxis,#timeBar.tbMini #tbBestNote,#timeBar.tbMini #mVdLegend{display:none}
+  #timeBar.tbMini #tbChart{height:64px}
   @media (hover:hover){
     #timeBar:hover{translate:0 -4px;box-shadow:0 4px 10px rgba(16,18,24,.08),0 24px 50px rgba(16,18,24,.16)}
-    #timeBar.tbMini:hover #bestHead{display:block} #timeBar.tbMini:hover #presetSeg{display:flex}
+    #timeBar.tbMini:hover .tbChips,#timeBar.tbMini:hover #tbLegend{display:flex} #timeBar.tbMini:hover .tbAxis{display:block}
+    #timeBar.tbMini:hover #tbChart{height:96px}
   }
   #legendBox{right:var(--padR);top:14px;background:var(--white);border-radius:16px;padding:10px 14px;box-shadow:var(--shadow);max-width:230px;transition:right .28s ease}
   #legendBox summary{font-size:12px;font-weight:700;color:var(--ink);cursor:pointer;list-style:none}
@@ -381,7 +400,7 @@
   .rcard .use{margin-top:10px;width:100%;border:none;border-radius:12px;padding:9px;font-size:13px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff;font-family:inherit}
   .rcard:not(.sel) .use{background:var(--mist);color:var(--ink)}
   .swatch{display:inline-block;width:18px;height:5px;border-radius:3px;vertical-align:middle;flex:none}
-  .swatch.rec{background:var(--accent);box-shadow:0 0 6px 1px rgba(255,46,147,.6)} .swatch.short{background:repeating-linear-gradient(90deg,#55585f 0 4px,transparent 4px 7px)}
+  .swatch{height:6px}  /* route swatches are filled with the route's green / yellow / red by planner.js */
   table.cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px;color:var(--ink-2)}
   table.cmp th{font-weight:700;color:var(--ink);text-align:right;padding:4px 0 4px 8px;white-space:nowrap}
   table.cmp td{padding:6px 0;border-top:1px solid var(--line)}
@@ -447,8 +466,8 @@
     .sideHead{display:none}
     .sideBody{padding:4px 16px 20px}
     .pills button{padding:6px 10px;font-size:12px}
-    #presetSeg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-    #presetSeg button{flex:none}
+    .tbChips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    .tbChips > *{flex:none} .tbSub{display:none} #tbChart{height:84px}
     .maplibregl-ctrl-top-right,.maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:none}
     .maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{left:auto;right:auto}
     #sheetBar{display:flex;position:absolute;left:0;right:0;bottom:var(--sheet);z-index:6;background:var(--white);border-radius:20px 20px 0 0;
@@ -456,7 +475,7 @@
     #sheetBar .handle{width:40px;height:4px;border-radius:2px;background:var(--line);margin-bottom:8px;border:none;cursor:pointer}
     #sheetBar .pills{box-shadow:none;background:var(--mist)}
     #timeBar{left:12px;right:12px;width:auto;transform:none;bottom:calc(var(--sheet) + 86px);transition:bottom .25s ease;padding:10px 12px;border-radius:18px}
-    #hourLabel{font-size:20px;min-width:62px}
+    #hourLabel{font-size:22px}
     #topControls{left:12px;right:12px;max-width:none;overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start;top:12px;scrollbar-width:none}
     #topControls .pills{flex:none}
     #nowWrap{top:62px;left:12px;right:12px}
@@ -487,7 +506,7 @@
       <div class="heroCopy">
         <div class="kicker">臺北・跑者・空氣品質</div>
         <h1>跑步之前，<br>先看一眼空氣。</h1>
-        <p>跑步時每分鐘吸入的空氣是靜止時的好幾倍。我們把臺北 12 個空品測站 30 天的逐時資料，和跑者常去的公園、河濱、人行道與樹蔭放在同一張地圖上，讓你挑一個空氣比較乾淨的時段與路線出門。</p>
+        <p>跑步時每分鐘吸入的空氣是靜止時的好幾倍。我們把臺北 12 個空品測站一整年（2025/11–2026/10）的逐時資料，和跑者常去的公園、河濱、人行道與樹蔭放在同一張地圖上，讓你挑一個空氣比較乾淨的時段與路線出門。</p>
         <button class="cta enterMap">進入地圖 <span aria-hidden="true">→</span></button>
         <ul class="feats">
           <li>時間軸分色：找出你這裡空氣較好的時段</li>
@@ -502,7 +521,7 @@
       </figure>
     </div>
     <div class="heroStats" id="heroStats"></div>
-    <div class="heroMeta"><span>Est. 2026</span><span>25°02′N 121°33′E</span><span>Taipei · 12 stations · 30 days</span><a href="#story">往下看資料 ↓</a></div>
+    <div class="heroMeta"><span>Est. 2026</span><span>25°02′N 121°33′E</span><span>Taipei · 12 stations · 1 year</span><a href="#story">往下看資料 ↓</a></div>
   </section>
 
   <div class="adviceWrap"><div class="advice" id="advice"></div></div>
@@ -535,8 +554,13 @@
           <div class="stat finding"><b class="num" id="fAqi">—</b><span id="fAqiTxt"></span></div>
         </div>
         <figure class="chartFig">
-          <figcaption>平日 NO₂（和車流相關）12 站平均，24 小時｜粉色帶＝上下班尖峰｜滑鼠移到圖上看每小時數值</figcaption>
-          <svg id="heroChart" viewBox="0 0 680 240" tabindex="0" role="img" aria-label="平日 NO2 24 小時變化"></svg>
+          <div class="ncBar">
+            <div class="tseg" id="ncPol" role="group" aria-label="污染物"><button data-v="AQI" aria-pressed="false">AQI</button><button data-v="NO2" aria-pressed="true">NO₂</button><button data-v="PM25" aria-pressed="false">PM2.5</button><button data-v="O3" aria-pressed="false">O₃</button></div>
+            <div class="tseg" id="ncDt" role="group" aria-label="平日或假日"><button data-v="WD" aria-pressed="true">平日</button><button data-v="WE" aria-pressed="false">假日</button></div>
+          </div>
+          <figcaption id="ncCap"></figcaption>
+          <svg id="heroChart" viewBox="0 0 680 260" tabindex="0" role="img"></svg>
+          <p class="ncNote" id="ncNote"></p>
         </figure>
       </div>
     </section>
@@ -545,7 +569,7 @@
       <div class="secHead"><div class="secNo">04/</div><div><h2>結論與限制</h2><p>同一條路線，換個時段，車流相關的污染可以差到一倍以上。地圖能幫你比較「時段」；但要比較兩條路線，這份資料還不夠細。</p></div></div>
       <div class="limits indent">
         <div>只有 12 個測站：路線與公園的數值是「最近測站」的值，全區面是依距離推估，都不是現場實測。</div>
-        <div>只有 2026/09/17–10/16 的 30 天秋季資料，代表「通常」的情況，不是即時預報。</div>
+        <div>數值是 2025/11–2026/10 一年的逐時平均（也可分季節看），代表「通常」的情況，不是即時預報；國定假日沒有另外排除。</div>
         <div>這些都是暴露的替代指標，不能用來證明對肺部健康的影響。</div>
       </div>
     </section>
@@ -590,23 +614,29 @@
       <div class="float" id="topControls">
         <div class="pills" id="polSeg"><button data-v="AQI" aria-pressed="true">AQI</button><span class="sep"></span></div>
         <div class="pills" id="polSeg2"><button data-v="NO2" aria-pressed="false">NO₂</button><button data-v="PM25" aria-pressed="false">PM2.5</button><button data-v="O3" aria-pressed="false">O₃</button></div>
-        <div class="pills" id="dtSeg"><button data-v="WD" aria-pressed="true">平日</button><button data-v="WE" aria-pressed="false">假日</button></div>
       </div>
       <div class="float" id="pickHint" hidden></div>
       <div class="float" id="nowWrap"><div id="nowCard"></div><div id="surfBadge">淡色面＝推估，非實測</div></div>
       <div class="float" id="timeBar">
         <button id="tbToggle" class="tbToggle" aria-expanded="true" aria-controls="timeBar" title="收合時間軸"><span aria-hidden="true"></span></button>
-        <div id="bestHead" class="note"></div>
-        <div id="bestStrip" role="group" aria-label="24 小時分色，點一格跳到該小時"></div>
-        <div class="hourrow">
+        <div class="tbHead">
+        <div class="tbTop">
           <button id="play" title="播放 24 小時" aria-label="播放">▶</button>
-          <input id="hour" type="range" min="0" max="23" step="1" value="8" aria-label="小時">
           <span id="hourLabel" class="num">08:00</span>
+          <span id="tbSub" class="tbSub"></span>
+          <button id="findBest" class="findBtn" aria-pressed="false"><span aria-hidden="true">⚑</span> 找適合跑步的時段</button>
         </div>
-        <div id="presetSeg">
-          <button data-h="5">清晨 05</button><button data-h="8">早尖峰 08</button><button data-h="12">午間 12</button>
-          <button data-h="18">晚尖峰 18</button><button data-h="21">夜跑 21</button><button data-h="3">深夜 03</button>
+        <div class="tbChips">
+          <div class="tseg" id="dtSeg"><button data-v="WD" aria-pressed="true">平日</button><button data-v="WE" aria-pressed="false">假日</button></div>
+          <div class="tseg" id="seasonSeg"><button data-v="ALL" aria-pressed="true">全年</button><button data-v="WIN" aria-pressed="false">冬</button><button data-v="SPR" aria-pressed="false">春</button><button data-v="SUM" aria-pressed="false">夏</button><button data-v="AUT" aria-pressed="false">秋</button></div>
+          <div class="tseg" id="scaleSeg"><button data-v="official" aria-pressed="true">官方標準</button><button data-v="relative" aria-pressed="false">相對比較</button></div>
         </div>
+        </div>
+        <div id="tbChart" role="group" aria-label="24 小時空氣品質長條圖，點一根跳到該小時"><svg id="tbSvg" aria-hidden="true"></svg><div id="tbTip" hidden></div></div>
+        <input id="hour" type="range" min="0" max="23" step="1" value="8" aria-label="小時">
+        <div class="tbAxis num" id="tbAxis" aria-hidden="true"></div>
+        <div id="tbLegend"></div>
+        <div id="tbBestNote" class="note" hidden></div>
         <div id="mVdLegend"></div>
       </div>
       <details class="float" id="legendBox"><summary>圖例</summary><div id="legend"></div></details>
@@ -763,7 +793,8 @@ const ROUTE_KEY = 'runner-air-route';
 const TRIM_M = 200;                     // GPX privacy trim at each end
 const GAP_M = 500;                      // GPX points farther apart than this = signal gap, not joined
 // route: array of [lon,lat]; a null entry breaks the line (GPX segment or signal gap)
-const state = { dt: 'WD', pol: 'AQI', hour: 8, station: null, route: [], routeMeta: null, drawing: false, surface: true, myLoc: null, myLocName: '', focus: null, pick: null };
+// season: ALL = whole year (2025-11 .. 2026-10), WIN / SPR / SUM / AUT = one season; scale: colours of the time bar + planned route
+const state = { dt: 'WD', pol: 'AQI', hour: 8, season: 'ALL', scale: 'official', findBest: false, station: null, route: [], routeMeta: null, drawing: false, surface: true, myLoc: null, myLocName: '', focus: null, pick: null };
 const busy = () => state.drawing || !!state.pick;     // drawing a route or picking a point on the map: other layers stay quiet
 let RA = null;                          // route analysis, rebuilt whenever the route changes
 
@@ -787,12 +818,17 @@ const colorExpr = () => { const r = rampFor(state.pol);
   return ['case', ['==', ['get', 'v'], null], '#bdbdbd', ['step', ['get', 'v'], r[0], ...BREAKS[state.pol].flatMap((b, i) => [b, r[i + 1]])]]; };
 const withUnit = v => POL[state.pol].unit ? `${v} ${POL[state.pol].unit}` : `${v}`;
 
-const valueAt = (st, dt = state.dt, pol = state.pol, h = state.hour) => st.profile[`${dt}_${pol}`][h];
+// [mean, n] of one station for a day type, pollutant, hour and season (profile keys: "WD_AQI" = whole year, "WIN_WD_AQI" = winter)
+const valueAt = (st, dt = state.dt, pol = state.pol, h = state.hour, se = state.season) => st.profile[se === 'ALL' ? `${dt}_${pol}` : `${se}_${dt}_${pol}`][h];
+const SEASONS = { ALL: ['全年', 'Whole year'], WIN: ['冬季（12–2 月）', 'Winter (Dec–Feb)'], SPR: ['春季（3–5 月）', 'Spring (Mar–May)'],
+  SUM: ['夏季（6–8 月）', 'Summer (Jun–Aug)'], AUT: ['秋季（9–11 月）', 'Autumn (Sep–Nov)'] };
+const SE = se => L(...SEASONS[se]);
+const seasonOfMonth = m => m === 12 || m <= 2 ? 'WIN' : m <= 5 ? 'SPR' : m <= 8 ? 'SUM' : 'AUT';
 const byName = Object.fromEntries(D.stations.map(s => [s.name, s]));
 const fmt = v => v === null ? L('無資料', 'no data') : v.toFixed(1);
 const hh = h => String(h).padStart(2, '0') + ':00';
-const cityMean = (dt, pol, h) => {
-  const v = D.stations.map(s => valueAt(s, dt, pol, h)[0]).filter(x => x !== null);
+const cityMean = (dt, pol, h, se = state.season) => {
+  const v = D.stations.map(s => valueAt(s, dt, pol, h, se)[0]).filter(x => x !== null);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
 
@@ -1182,10 +1218,10 @@ function nearRoute() {
 }
 
 // Value at any point, the same inverse-distance weighting as the estimated surface (an estimate, not a reading)
-function idwAt(pt, dt, pol, h) {
+function idwAt(pt, dt, pol, h, se = state.season) {
   let s = 0, w = 0;
   for (const st of D.stations) {
-    const v = valueAt(st, dt, pol, h)[0]; if (v === null) continue;
+    const v = valueAt(st, dt, pol, h, se)[0]; if (v === null) continue;
     const d = Math.max(distKm(pt, [st.lon, st.lat]), 0.05), k = 1 / (d * d); s += k * v; w += k;
   }
   return w ? s / w : null;
@@ -1201,34 +1237,119 @@ function subject() {
   return { kind: 'city', name: PN('12 站平均'), series: cityMean };
 }
 
-// ---- Time bar: one cell per hour for the current subject, coloured RELATIVE to that place's own day ----
-// Hourly AQI means sit almost entirely in one official class (普通), so official colours would show no
-// difference; thirds of the day's values (better / middle / worse) make good hours stand out. Dots = 3 best hours in 05–22.
-const TIER = [{ c: '#4fae7a', get n() { return L('較佳', 'better'); } }, { c: '#dcdad4', get n() { return L('普通', 'middle'); } }, { c: '#e0705f', get n() { return L('較差', 'worse'); } }];
-function renderBest() {
-  const sub = subject(), vals = [...Array(24).keys()].map(h => sub.series(state.dt, state.pol, h));
-  const sorted = vals.filter(v => v !== null).sort((a, b) => a - b);
-  const q1 = sorted[Math.floor(sorted.length / 3)], q2 = sorted[Math.floor(sorted.length * 2 / 3)];
-  const tier = v => v === null ? null : v < q1 ? 0 : v < q2 ? 1 : 2;
-  const run = vals.map((v, h) => ({ v, h })).filter(o => o.h >= 5 && o.h <= 22 && o.v !== null).sort((a, b) => a.v - b.v);
-  const best = run.slice(0, 3).map(o => o.h);
-  const cls = v => state.pol === 'AQI' && v !== null ? `${L('，', ', ')}${AQI_NAMES[BREAKS.AQI.filter(x => v >= x).length]}` : '';
-  const dayT = t => L(`（當天${TIER[t].n}）`, ` (${TIER[t].n} for this day)`);
-  document.getElementById('bestStrip').innerHTML = vals.map((v, h) => { const t = tier(v);
-    return `<button data-h="${h}" class="${h === state.hour ? 'now ' : ''}${best.includes(h) ? 'best ' : ''}${v === null ? 'na' : ''}"
-      style="${v === null ? '' : `background:${TIER[t].c}`}" title="${hh(h)}　${v === null ? fmt(null) : `${withUnit(v.toFixed(state.pol === 'AQI' ? 0 : 1))}${cls(v)}${dayT(t)}${best.includes(h) ? L('・● 05–22 時最低的 3 個時段之一', ' · ● one of the 3 lowest hours in 05–22') : ''}`}"
-      aria-label="${hh(h)} ${v === null ? fmt(null) : `${v.toFixed(1)} ${dayT(t)}`}"></button>`; }).join('');
-  const who = sub.kind === 'loc' ? L(`${sub.name}（推估）`, `${sub.name} (estimate)`) : sub.name;
-  const hrs = best.sort((a, b) => a - b).map(h => `<b>${String(h).padStart(2, '0')}</b>`).join(L('、', ', '));
-  const pol = POL[state.pol].label.split(' ')[0];
-  document.getElementById('bestHead').innerHTML = best.length
-    ? L(`依<b>${who}</b>：${pol}較低的時段 ${hrs} 時
-       <span style="white-space:nowrap">（色格上方 <b style="font-size:10px">●</b>＝這 3 個時段；<span style="color:${TIER[0].c}">■</span>當天較佳 <span style="color:#b9b6ae">■</span>普通 <span style="color:${TIER[2].c}">■</span>較差，非 AQI 等級）</span>`,
-        `For <b>${who}</b>: lowest ${pol} at ${hrs}:00
-       <span>(<b style="font-size:10px">●</b> above a cell = these 3 hours; <span style="color:${TIER[0].c}">■</span>better <span style="color:#b9b6ae">■</span>middle <span style="color:${TIER[2].c}">■</span>worse for this day, not AQI levels)</span>`)
-    : L(`依${who}：沒有可比較的資料`, `For ${who}: no data to compare`);
+// ---- Green / yellow / red: one colour scale for the time-bar bars AND the planned route ----
+// 官方標準 (official): AQI 0–50 good = green, 51–100 moderate = yellow, 101 and above (unhealthy for sensitive groups
+//   or worse) = red; hourly means are decimals, so the cut-offs are 50.5 / 100.5 like BREAKS.AQI. Only AQI has official classes.
+// 相對比較 (relative): thirds of that place's own 24 hours (better / middle / worse) — not a health category.
+const GYR = ['#2e9b5f', '#f2b51d', '#e0453a'];
+const scaleMode = () => state.pol === 'AQI' && state.scale === 'official' ? 'official' : 'relative';
+function tierScale(vals) {
+  if (scaleMode() === 'official') return v => v === null || v === undefined ? null : v < 50.5 ? 0 : v < 100.5 ? 1 : 2;
+  const s = vals.filter(v => v !== null).sort((a, b) => a - b), q1 = s[Math.floor(s.length / 3)], q2 = s[Math.floor(s.length * 2 / 3)];
+  return v => v === null || v === undefined ? null : v < q1 ? 0 : v < q2 ? 1 : 2;
 }
-document.getElementById('bestStrip').onclick = e => { const h = e.target.dataset.h; if (h !== undefined) setHour(+h); };
+// Colour of a value. Official: the green / yellow / red class. Relative: neon pink fading to murky grey —
+// the cleanest hour of this place's day is full pink with a strong glow, the worst is grey with almost none (continuous, not 3 steps).
+const NEON = [255, 46, 147], MURK = [158, 160, 166];
+const mixRGB = (a, b, t) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(',')})`;
+function colourScale(vals) {
+  const tier = tierScale(vals);
+  if (scaleMode() === 'official') return { tier, col: v => v === null || v === undefined ? null : GYR[tier(v)], glow: v => 0.55 };
+  const ok = vals.filter(v => v !== null), lo = Math.min(...ok), hi = Math.max(...ok), span = hi - lo || 1;
+  const t = v => Math.max(0, Math.min(1, (v - lo) / span));            // 0 = best hour of the day, 1 = worst
+  return { tier, col: v => v === null || v === undefined ? null : mixRGB(NEON, MURK, Math.pow(t(v), 0.8)),
+    glow: v => v === null || v === undefined ? 0 : 0.08 + 0.8 * (1 - t(v)) };
+}
+const tierName = t => scaleMode() === 'official'
+  ? [L('良好', 'good'), L('普通', 'moderate'), L('不健康（敏感族群起）', 'unhealthy (sensitive groups and up)')][t]
+  : [L('當天較佳', 'better for this day'), L('當天普通', 'middle for this day'), L('當天較差', 'worse for this day')][t];
+
+// ---- Best time to run: the start hour in 05–22 whose run window has the lowest mean ----
+// Run length = planned or own route at 6 min/km (30 min when there is no route); window = whole hours it covers.
+const PACE_MIN_PER_KM = 6;
+function runLength() {
+  const km = typeof PLAN !== 'undefined' && PLAN.res ? PLAN.res[PLAN.sel].stats.len / 1000 : RA ? RA.total : null;
+  return { km, min: km ? Math.max(5, Math.round(km * PACE_MIN_PER_KM)) : 30 };
+}
+function bestWindow(vals) {
+  const run = runLength(), nh = Math.max(1, Math.ceil(run.min / 60));
+  let best = null;
+  for (let s = 5; s + nh - 1 <= 22; s++) {
+    const w = vals.slice(s, s + nh); if (w.some(v => v === null)) continue;
+    const m = w.reduce((a, b) => a + b, 0) / nh; if (!best || m < best.m) best = { s, nh, m };
+  }
+  return best && { ...best, ...run };
+}
+
+// ---- Time bar: 24 bars for whatever the map is describing (route / my location / station / 12-station mean) ----
+// Bar height = value, colour = green / yellow / red, a line joins the bar tops, the pink marker is the selected hour.
+// Bars sit under the slider: bar h is centred where the slider thumb is at hour h.
+const TB_R = 9;                                   // half of the slider thumb width
+let tbState = null;
+function tbX(h, W) { return TB_R + h * (W - 2 * TB_R) / 23; }
+function renderTimeBar() {
+  const sub = subject(), vals = [...Array(24).keys()].map(h => sub.series(state.dt, state.pol, h)), tier = tierScale(vals);
+  const best = state.findBest ? bestWindow(vals) : null;
+  const pol = POL[state.pol].label.split(' ')[0], who = sub.kind === 'route' ? L('這條路線', 'this route') : sub.kind === 'loc' ? L(`${sub.name}（推估）`, `${sub.name} (estimate)`) : sub.name;
+  document.getElementById('tbSub').textContent = L(`${who}的 24 小時平均 ${pol}・${DT(state.dt)}・${SE(state.season)}`, `24-hour mean ${pol}: ${who} · ${DT(state.dt)} · ${SE(state.season)}`);
+  // legend
+  const lg = scaleMode() === 'official'
+    ? `<b>${L('AQI 分級', 'AQI level')}</b><span>${L('（環境部分級界線）', '(MOENV cut-offs)')}</span>` + ['0–50', '51–100', L('101 以上', '101+')].map((r, i) => `<span><i style="background:${GYR[i]}"></i>${r} ${tierName(i)}</span>`).join('')
+    : `<b>${L('相對比較', 'Relative')}</b><span>${L('（和這一天其他時段比，不是健康分級）', '(compared with the rest of this day, not health levels)')}</span>`
+      + `<span class="neonScale"><span>${L('較好', 'better')}</span><i></i><span>${L('較差', 'worse')}</span></span><span class="note">${L('越濃的粉＝空氣相對越好，越灰＝相對越差', 'deeper pink = relatively cleaner, greyer = relatively worse')}</span>`
+      + (state.pol !== 'AQI' && state.scale === 'official' ? `<span class="note">${L(`官方分級只有 AQI，${pol} 以相對比較上色`, `Official levels exist only for AQI; ${pol} uses relative colours`)}</span>` : '');
+  document.getElementById('tbLegend').innerHTML = lg;
+  const bn = document.getElementById('tbBestNote');
+  bn.hidden = !state.findBest; bn.style.color = scaleMode() === 'relative' ? '#c2187a' : '';
+  if (state.findBest) bn.innerHTML = !best ? L('05–22 時沒有完整資料可以比較。', 'No complete data in 05–22 to compare.')
+    : L(`${best.km ? `依路線 ${best.km.toFixed(2)} km、每公里 ${PACE_MIN_PER_KM} 分鐘估算，約跑 ${best.min} 分鐘` : `沒有路線，以跑 ${best.min} 分鐘估算`}；05–22 時中，<b>${hh(best.s)}</b> 出發的平均 ${pol} 最低（${best.m.toFixed(1)}）。`,
+        `${best.km ? `Route ${best.km.toFixed(2)} km at ${PACE_MIN_PER_KM} min/km ≈ ${best.min} min` : `No route, so a ${best.min}-minute run is assumed`}; within 05–22, starting at <b>${hh(best.s)}</b> gives the lowest mean ${pol} (${best.m.toFixed(1)}).`);
+  tbState = { vals, tier, cs: colourScale(vals), best, sub };
+  drawTimeBar();
+}
+function drawTimeBar() {
+  const box = document.getElementById('tbChart'), svg = document.getElementById('tbSvg'), W = box.clientWidth, H = box.clientHeight;
+  if (!tbState || !W || !H) return;
+  const { vals, cs, best } = tbState, ok = vals.filter(v => v !== null), rel = scaleMode() === 'relative';
+  const bx = rel ? { fill: 'rgba(255,46,147,.1)', line: '#c2187a' } : { fill: 'rgba(46,155,95,.12)', line: '#2e9b5f' };   // best-start box
+  const top = best ? 22 : 18, base = H - 2;
+  const lo = ok.length ? Math.min(...ok) : 0, hi = ok.length ? Math.max(...ok) : 1, span = Math.max(hi - lo, hi * 0.15, 1);
+  const bh = v => 8 + (v - (lo - span * 0.5)) / (span * 1.5) * (base - top - 8);         // the lowest bar is still visible
+  const bw = Math.max(3, (W - 2 * TB_R) / 23 - 4), x = h => tbX(h, W), y = v => base - bh(v);
+  let g = `<defs><pattern id="tbNa" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#f3f4f6"/><rect width="2" height="5" fill="#dfe1e6"/></pattern>
+    <filter id="tbNeon" x="-80%" y="-40%" width="260%" height="180%"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
+  if (best) { const x0 = x(best.s) - bw / 2 - 4, x1 = x(best.s + best.nh - 1) + bw / 2 + 4;
+    g += `<rect x="${x0}" y="1" width="${x1 - x0}" height="${base - 1}" rx="7" fill="${bx.fill}" stroke="${bx.line}" stroke-width="1.5"/>`;
+    const lbl = L(`最佳出發 ${hh(best.s)}（跑 ${best.min} 分鐘）`, `Best start ${hh(best.s)} (${best.min}-min run)`), lx = Math.min(Math.max(x0 + 4, 2), W - lbl.length * 7.2);
+    g += `<text x="${lx}" y="14" font-size="12" font-weight="800" fill="${rel ? '#c2187a' : '#1f7a47'}">${lbl}</text>`; }
+  // relative mode: a blurred copy behind each bar is the neon glow, strongest on the cleanest hours
+  if (rel) vals.forEach((v, h) => { if (v !== null) g += `<rect x="${x(h) - bw / 2}" y="${y(v)}" width="${bw}" height="${bh(v)}" rx="4" fill="${cs.col(v)}" opacity="${cs.glow(v).toFixed(2)}" filter="url(#tbNeon)"/>`; });
+  vals.forEach((v, h) => {
+    g += v === null ? `<rect class="bar" x="${x(h) - bw / 2}" y="${base - 10}" width="${bw}" height="10" rx="3" fill="url(#tbNa)"/>`
+      : `<rect class="bar" x="${x(h) - bw / 2}" y="${y(v)}" width="${bw}" height="${bh(v)}" rx="${Math.min(5, bw / 2)}" fill="${cs.col(v)}" opacity="${h === state.hour || rel ? 1 : 0.82}"/>`; });
+  let d = '', pen = false;
+  vals.forEach((v, h) => { if (v === null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(h).toFixed(1) + ',' + (y(v) - 3).toFixed(1); pen = true; });
+  g += `<path d="${d}" fill="none" stroke="#3a3d45" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" opacity=".75"/>`;
+  const v = vals[state.hour], cx = x(state.hour);
+  g += `<line x1="${cx}" x2="${cx}" y1="${best ? 18 : 2}" y2="${base}" stroke="var(--accent)" stroke-width="2"/>`;
+  if (v !== null) { const cy = y(v) - 3, tx = cx + 8 + 40 > W ? cx - 8 : cx + 8;
+    g += `<circle cx="${cx}" cy="${cy}" r="6" fill="#fff" stroke="var(--accent)" stroke-width="3"/>
+      <text x="${tx}" y="${Math.max(cy - 8, 12)}" font-size="13" font-weight="800" fill="#121316" text-anchor="${tx < cx ? 'end' : 'start'}" font-family="Manrope, sans-serif">${v.toFixed(state.pol === 'AQI' ? 0 : 1)}</text>`; }
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  document.getElementById('tbAxis').innerHTML = [0, 3, 6, 9, 12, 15, 18, 21, 23].map(h => `<span style="left:${x(h)}px">${h}</span>`).join('');
+}
+// hover: value of the hour under the pointer; click: jump to that hour
+{
+  const box = document.getElementById('tbChart'), tip = document.getElementById('tbTip');
+  const hourAt = e => { const r = box.getBoundingClientRect(); return Math.max(0, Math.min(23, Math.round((e.clientX - r.left - TB_R) / ((r.width - 2 * TB_R) / 23)))); };
+  box.addEventListener('pointermove', e => { if (!tbState) return; const h = hourAt(e), v = tbState.vals[h], t = tbState.tier(v);
+    tip.hidden = false; tip.style.left = tbX(h, box.clientWidth) + 'px';
+    tip.textContent = `${hh(h)}　${v === null ? fmt(null) : `${POL[state.pol].label.split(' ')[0]} ${withUnit(v.toFixed(state.pol === 'AQI' ? 0 : 1))}・${tierName(t)}`}`; });
+  box.addEventListener('pointerleave', () => { tip.hidden = true; });
+  box.addEventListener('click', e => setHour(hourAt(e)));
+  new ResizeObserver(() => drawTimeBar()).observe(box);
+}
 
 // ---- My location: browser GPS or a district centre; kept in memory only, never stored or sent ----
 let locMarker = null;
@@ -1467,6 +1588,7 @@ map.on('zoomend', () => { if (poiOn.walk) renderCounts(); });     // update the 
 
 function refreshMap() {
   if (!map.getSource('stations')) return;
+  if (typeof refreshPlan === 'function') refreshPlan();    // planned route colours follow the hour / season / scale
   map.getSource('stations').setData(stationsGeo());
   map.getSource('venues').setData(venuesGeo());
   map.setPaintProperty('stations', 'circle-color', colorExpr());
@@ -1529,10 +1651,12 @@ function venuePopup(p) {
 function renderPanel() {
   for (const b of document.querySelectorAll('#dtSeg button')) b.setAttribute('aria-pressed', b.dataset.v === state.dt);
   for (const b of document.querySelectorAll('#polSeg button, #polSeg2 button')) b.setAttribute('aria-pressed', b.dataset.v === state.pol);
-  for (const b of document.querySelectorAll('#presetSeg button')) b.setAttribute('aria-pressed', +b.dataset.h === state.hour);
+  for (const b of document.querySelectorAll('#seasonSeg button')) b.setAttribute('aria-pressed', b.dataset.v === state.season);
+  for (const b of document.querySelectorAll('#scaleSeg button')) b.setAttribute('aria-pressed', b.dataset.v === state.scale);
+  document.getElementById('findBest').setAttribute('aria-pressed', state.findBest);
   document.getElementById('hour').value = state.hour;
   document.getElementById('hourLabel').textContent = hh(state.hour);
-  renderLegend(); renderRoute(); renderTip(); renderChart(); renderNow(); renderBest();
+  renderLegend(); renderRoute(); renderTip(); renderChart(); renderNow(); renderTimeBar();
   if (typeof renderPlan === 'function') renderPlan();     // planner.js: flags a plan made for another hour
 }
 
@@ -1617,7 +1741,7 @@ function renderLegend() {
      <div class="row"><span class="sw" style="background:#ddd;border:1.5px dashed #7a2a20"></span>${L('跑點距測站', 'Running spot more than')} &gt; ${FAR_KM} km${L('', ' from a station')}</div>
      <div class="row"><span class="sw" style="background:#bbb;border:2px solid #1f1f1f;height:8px"></span>${L('我的路線', 'My route')}</div>
      <div class="row"><span class="sw" style="background:var(--missing)"></span>${L('無資料（不畫成 0）', 'No data (not drawn as 0)')}</div>
-     <div class="note">${isAqi ? L('AQI 依環境部六級分級上色；數值是 30 天同一小時的平均。', 'AQI coloured by the six official MOENV levels; values are 30-day means for each hour. ')
+     <div class="note">${isAqi ? L('AQI 依環境部六級分級上色；數值是所選季節同一小時的平均。', 'AQI coloured by the six official MOENV levels; values are means for each hour over the selected season. ')
        : L('五等分固定門檻，各時段可直接比較；這是相對高低，不是健康等級。', 'Five fixed classes, comparable across hours; relative levels, not health categories. ')}${L('全區淡色面是依距離推估，非實測。', 'The pale city-wide surface is a distance-based estimate, not measured.')}</div></details>`;
 }
 
@@ -1648,7 +1772,7 @@ function renderTip() {
       (am !== null && lo !== null ? L(`（${sub.name} ${DT(state.dt)} 08 時 ${am.toFixed(1)} ppb，凌晨 03 時 ${lo.toFixed(1)} ppb）`, ` (${sub.name}, ${DT(state.dt)}: ${am.toFixed(1)} ppb at 08:00, ${lo.toFixed(1)} ppb at 03:00)`) : '') +
       `${L('。', '.')}<button id="toNo2">${L('看 NO₂', 'Show NO₂')}</button></div>`;
   }
-  html += `<div class="note" style="margin-top:6px">${L('這是 2026/09/17–10/16 期間同一小時的平均，代表「通常」的情況，不是即時預報。', 'These are means for the same hour over 2026/09/17–10/16: typical conditions, not a live forecast.')}</div>`;
+  html += `<div class="note" style="margin-top:6px">${L(`這是 2025/11–2026/10 資料中，${SE(state.season)}同一小時的平均，代表「通常」的情況，不是即時預報。`, `Means for the same hour, ${SE(state.season)}, in the Nov 2025 – Oct 2026 data: typical conditions, not a live forecast.`)}</div>`;
   document.getElementById('tip').innerHTML = html;
   const toNo2 = document.getElementById('toNo2');
   if (toNo2) toNo2.onclick = () => { state.pol = 'NO2'; renderPanel(); refreshMap(); };
@@ -1745,10 +1869,17 @@ function renderSources() {
 // ---- Controls ----
 function setHour(h) { state.hour = h; renderPanel(); refreshMap(); }
 document.getElementById('dtSeg').onclick = e => { const v = e.target.dataset.v; if (v) { state.dt = v; renderPanel(); refreshMap(); } };
+document.getElementById('seasonSeg').onclick = e => { const v = e.target.dataset.v; if (v) { state.season = v; renderPanel(); refreshMap(); } };
+document.getElementById('scaleSeg').onclick = e => { const v = e.target.dataset.v; if (v) { state.scale = v; renderPanel(); refreshMap(); } };
+// "find a good time to run": highlight the best start window and jump the slider there; press again to hide
+document.getElementById('findBest').onclick = () => {
+  state.findBest = !state.findBest;
+  if (state.findBest) { const s = subject(), b = bestWindow([...Array(24).keys()].map(h => s.series(state.dt, state.pol, h))); if (b) { setHour(b.s); return; } }
+  renderPanel();
+};
 for (const id of ['polSeg', 'polSeg2'])
   document.getElementById(id).onclick = e => { const v = e.target.dataset.v; if (v) { state.pol = v; renderPanel(); refreshMap(); } };
 document.getElementById('surfaceOn').onchange = e => { state.surface = e.target.checked; refreshMap(); };
-document.getElementById('presetSeg').onclick = e => { const h = e.target.dataset.h; if (h !== undefined) setHour(+h); };
 document.getElementById('hour').oninput = e => setHour(+e.target.value);
 let timer = null;
 document.getElementById('play').onclick = e => {
@@ -1776,11 +1907,11 @@ document.getElementById('gpxInput').onchange = e => { const f = e.target.files[0
 
 // ---- Narrative intro: every number is computed from the loaded data ----
 function renderIntro() {
-  const no2 = (dt, h) => cityMean(dt, 'NO2', h);
+  const no2 = (dt, h) => cityMean(dt, 'NO2', h, 'ALL');
   const wd8 = no2('WD', 8), wd3 = no2('WD', 3), wd18 = no2('WD', 18), we8 = no2('WE', 8);
-  const aqiWd = [...Array(24).keys()].map(h => cityMean('WD', 'AQI', h));
+  const aqiWd = [...Array(24).keys()].map(h => cityMean('WD', 'AQI', h, 'ALL'));
   document.getElementById('nRows').innerHTML = `${D.meta.air_rows.toLocaleString()}<small>${L('筆', 'rows')}</small>`;
-  document.getElementById('periodTxt').textContent = `${D.meta.air_period[0].slice(0, 10)} – ${D.meta.air_period[1].slice(0, 10)}${L('，每小時一筆，共 30 天。', ', one row per hour, 30 days.')}`;
+  document.getElementById('periodTxt').textContent = `${D.meta.air_period[0].slice(0, 10)} – ${D.meta.air_period[1].slice(0, 10)}${L('，每小時一筆，共一年。', ', one row per hour, one year.')}`;
   document.getElementById('nPlaces').innerHTML = `${D.venues.features.length}<small>${L('處跑點', 'running spots')}</small>`;
   document.querySelector('#nPlaces + span').textContent = L(
     `OSM 公園與河濱跑點；另有商圈市集 ${P.vendors.length + P.markets.length} 處、登記工廠 ${P.factories.length} 家，用來看路線周邊。`,
@@ -1800,47 +1931,97 @@ function renderIntro() {
   const nTrees = window.TREES ? TREES.street_n + TREES.park_n : null;
   document.getElementById('heroStats').innerHTML =
     ov(L('Stations 測站', 'Stations'), D.stations.length, '', L('臺北市環保局空品監測站', 'Taipei EPD air-quality stations')) +
-    ov(L('Hourly 逐時資料', 'Hourly rows'), D.meta.air_rows.toLocaleString(), L('筆', ''), L(`${D.meta.air_period[0].slice(0, 10)} 起 30 天`, `30 days from ${D.meta.air_period[0].slice(0, 10)}`)) +
+    ov(L('Hourly 逐時資料', 'Hourly rows'), D.meta.air_rows.toLocaleString(), L('筆', ''), L(`${D.meta.air_period[0].slice(0, 7)} 起一年`, `1 year from ${D.meta.air_period[0].slice(0, 7)}`)) +
     ov(L('NO₂ 平日早尖峰', 'NO₂ weekday AM rush'), `+${Math.round((wd8 / wd3 - 1) * 100)}`, '%', L('08 時比凌晨 03 時', '08:00 vs 03:00')) +
     (nTrees ? L(ov('Trees 樹木', (nTrees / 10000).toFixed(1), '萬棵', '行道樹＋公園樹木'), ov('Trees', Math.round(nTrees / 1000), 'k', 'street + park trees')) : '');
   renderHeroRoute();
   renderAdvice();
 
-  // section 03 chart: weekday NO2, 24 h. Margins leave room for every label (no clipping at the edges).
-  const s = [...Array(24).keys()].map(h => no2('WD', h));
-  const W = 680, H = 240, m = { l: 46, r: 22, t: 34, b: 34 }, ymax = Math.ceil(Math.max(...s) / 5) * 5;
+  renderStoryChart();
+}
+
+// ---- Section 03 chart: one pollutant, 24 hours, 12-station mean over the whole year ----
+// Tabs switch AQI / NO2 / PM2.5 / O3 and weekday / weekend; rush hours 07:00–09:00 and 17:00–19:00 are shaded,
+// with their start and end times written at the top of each band. Zero baseline for every pollutant.
+const storyChart = { pol: 'NO2', dt: 'WD' };
+const STORY_POL = {
+  AQI: { unit: '', name: () => L('AQI 空氣品質指標', 'AQI (air quality index)'),
+    note: () => L('AQI 沒有單位：0–50 良好、51–100 普通、101 以上對敏感族群不健康。它由 PM2.5、O₃ 等多項污染物的移動平均算出，所以一天之中變化平緩，看不出上下班尖峰。',
+      'AQI has no unit: 0–50 good, 51–100 moderate, 101+ unhealthy for sensitive groups. It is built from moving averages of several pollutants (PM2.5, O₃ …), so it changes slowly and hides rush-hour peaks.') },
+  NO2: { unit: 'ppb', name: () => L('NO₂ 二氧化氮', 'NO₂ nitrogen dioxide'),
+    note: () => L('單位 ppb＝十億分之一（體積濃度）。NO₂ 主要來自汽機車排氣，和車流最相關，所以平日上下班尖峰最明顯。',
+      'Unit ppb = parts per billion (by volume). NO₂ comes mainly from vehicle exhaust and tracks traffic, so the weekday rush hours stand out.') },
+  PM25: { unit: 'μg/m³', name: () => L('PM2.5 細懸浮微粒', 'PM2.5 fine particles'),
+    note: () => L('單位 μg/m³＝每立方公尺空氣中的微克數。PM2.5 來源包括交通、工業、境外傳輸，也受天氣影響，所以和車流尖峰的關係較弱。',
+      'Unit μg/m³ = micrograms per cubic metre of air. PM2.5 comes from traffic, industry and long-range transport and depends on weather, so it follows rush hours less closely.') },
+  O3: { unit: 'ppb', name: () => L('O₃ 臭氧', 'O₃ ozone'),
+    note: () => L('單位 ppb。臭氧不是直接排放的，而是陽光照射下由其他污染物反應生成，所以通常中午到下午最高、晚上較低，和車流尖峰不同步。',
+      'Unit ppb. Ozone is not emitted directly; it forms from other pollutants in sunlight, so it usually peaks around midday to afternoon and drops at night — out of step with traffic.') } };
+const RUSH = [[7, 9, () => L('早尖峰', 'AM rush')], [17, 19, () => L('晚尖峰', 'PM rush')]];
+function renderStoryChart(redraw) {
+  const P = STORY_POL[storyChart.pol], s = [...Array(24).keys()].map(h => cityMean(storyChart.dt, storyChart.pol, h, 'ALL'));
+  for (const b of document.querySelectorAll('#ncPol button')) b.setAttribute('aria-pressed', b.dataset.v === storyChart.pol);
+  for (const b of document.querySelectorAll('#ncDt button')) b.setAttribute('aria-pressed', b.dataset.v === storyChart.dt);
+  const unitTxt = P.unit ? L(`（${P.unit}）`, ` (${P.unit})`) : L('（無單位）', ' (no unit)');
+  document.getElementById('ncCap').textContent = L(
+    `${DT(storyChart.dt)} ${P.name()}${unitTxt}｜12 站一年平均（2025/11–2026/10），24 小時｜粉色帶＝上下班尖峰 07:00–09:00、17:00–19:00｜滑鼠移到圖上看每小時數值`,
+    `${DT(storyChart.dt)} ${P.name()}${unitTxt} | 12-station mean over one year (Nov 2025 – Oct 2026), 24 hours | pink bands = rush hours 07:00–09:00 and 17:00–19:00 | point at the chart for each hour`);
+  document.getElementById('ncNote').textContent = P.note();
+  const svg = document.getElementById('heroChart');
+  svg.setAttribute('aria-label', document.getElementById('ncCap').textContent);
+  const ok = s.filter(v => v !== null), lo = Math.min(...ok), minH = s.indexOf(lo), maxH = s.indexOf(Math.max(...ok));
+  const step = [1, 2, 5, 10, 20, 25, 50].find(t => Math.max(...ok) / t <= 4) || 100;     // round ticks, 2–4 of them
+  // phones get a narrower drawing so the labels are not scaled down to an unreadable size
+  const narrow = matchMedia("(max-width:760px)").matches, W = narrow ? 420 : 680, H = narrow ? 300 : 264;
+  const m = { l: narrow ? 40 : 50, r: narrow ? 14 : 22, t: 50, b: 34 }, ymax = Math.ceil(Math.max(...ok) / step) * step, nTick = ymax / step;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const x = h => m.l + h * (W - m.l - m.r) / 23, y = v => H - m.b - v / ymax * (H - m.t - m.b);
   const ink3 = '#8b8d96', font = 'font-family="Manrope, Noto Sans TC, sans-serif"';
-  let g = `<text x="${m.l - 8}" y="${m.t - 16}" font-size="11" fill="${ink3}" text-anchor="end" ${font}>ppb</text>`;
-  for (const [a, b, n] of [[7, 9, L('早尖峰', 'AM rush')], [17, 19, L('晚尖峰', 'PM rush')]]) g += `<rect x="${x(a)}" y="${m.t}" width="${x(b) - x(a)}" height="${H - m.t - m.b}" fill="#ffe4f1" rx="4"/>
-    <text x="${(x(a) + x(b)) / 2}" y="${H - m.b - 8}" font-size="10.5" fill="#c2187a" text-anchor="middle" font-weight="700" ${font}>${n}</text>`;
-  for (let i = 0; i <= 3; i++) { const v = ymax * i / 3; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e7eb"/>
-    <text x="${m.l - 8}" y="${y(v) + 4}" font-size="11" fill="${ink3}" text-anchor="end" ${font}>${Math.round(v * 10) / 10}</text>`; }
-  for (const h of [0, 3, 6, 9, 12, 15, 18, 21, 23]) g += `<text x="${x(h)}" y="${H - m.b + 20}" font-size="11" fill="${ink3}" text-anchor="${h === 0 ? 'start' : h === 23 ? 'end' : 'middle'}" ${font}>${String(h).padStart(2, '0')}${L('時', 'h')}</text>`;
-  g += `<path class="ncLine" pathLength="1" d="${s.map((v, h) => (h ? 'L' : 'M') + x(h).toFixed(1) + ',' + y(v).toFixed(1)).join('')}" fill="none" stroke="#ff2e93" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
-  g += `<g class="ncFixed">${[3, 8, 18].map(h => `<circle cx="${x(h)}" cy="${y(s[h])}" r="5" fill="#fff" stroke="#ff2e93" stroke-width="2.5"/>
-    <text x="${x(h)}" y="${y(s[h]) - 12}" font-size="12.5" font-weight="800" fill="#121316" text-anchor="middle" ${font}>${s[h].toFixed(1)}</text>`).join('')}</g>`;
+  let g = `<text x="${m.l - 8}" y="${m.t - 24}" font-size="11" fill="${ink3}" text-anchor="end" ${font}>${P.unit || 'AQI'}</text>`;
+  // rush bands: start / end times above each edge, the name inside the band (the values sit on the curve, below)
+  for (const [a, b, n] of RUSH) g += `<rect x="${x(a)}" y="${m.t}" width="${x(b) - x(a)}" height="${H - m.t - m.b}" fill="#ffe4f1" rx="4"/>
+    <line x1="${x(a)}" x2="${x(a)}" y1="${m.t - 4}" y2="${H - m.b}" stroke="#f3a3c8" stroke-dasharray="3 3"/><line x1="${x(b)}" x2="${x(b)}" y1="${m.t - 4}" y2="${H - m.b}" stroke="#f3a3c8" stroke-dasharray="3 3"/>
+    <text x="${x(a) - 3}" y="${m.t - 10}" font-size="10.5" fill="#c2187a" text-anchor="end" font-weight="700" ${font}>${hh(a)}</text>
+    <text x="${x(b) + 3}" y="${m.t - 10}" font-size="10.5" fill="#c2187a" text-anchor="start" font-weight="700" ${font}>${hh(b)}</text>
+    <text x="${(x(a) + x(b)) / 2}" y="${H - m.b - 8}" font-size="10.5" fill="#c2187a" text-anchor="middle" font-weight="700" ${font}>${n()}</text>`;
+  for (let i = 0; i <= nTick; i++) { const v = step * i; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e7eb"/>
+    <text x="${m.l - 8}" y="${y(v) + 4}" font-size="11" fill="${ink3}" text-anchor="end" ${font}>${v}</text>`; }
+  for (const h of narrow ? [0, 6, 12, 18, 23] : [0, 3, 6, 9, 12, 15, 18, 21, 23]) g += `<text x="${x(h)}" y="${H - m.b + 20}" font-size="11" fill="${ink3}" text-anchor="${h === 0 ? 'start' : h === 23 ? 'end' : 'middle'}" ${font}>${String(h).padStart(2, '0')}${L('時', 'h')}</text>`;
+  let d = '', pen = false;
+  s.forEach((v, h) => { if (v === null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(h).toFixed(1) + ',' + y(v).toFixed(1); pen = true; });
+  g += `<path class="ncLine" pathLength="1" d="${d}" fill="none" stroke="#ff2e93" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // always-on values, written on the curve next to their point (white halo so the line never cuts through a number):
+  //   band edges 07 / 09 / 17 / 19 — start value above-left of its dot, end value above-right;
+  //   08 / 18 (middle of each band) plus the day's lowest and highest hour — centred above the point.
+  // A label that would run into the time labels at the top goes below its point instead.
+  const lab = (h, dx, anchor, below) => { const py = y(s[h]), ly = below || py - 26 < m.t ? py + 22 : py - 12;
+    return `<text x="${x(h) + dx}" y="${ly}" font-size="12.5" font-weight="800" fill="#121316" text-anchor="${anchor}" stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" ${font}>${s[h].toFixed(1)}</text>`; };
+  const starts = RUSH.map(r => r[0]).filter(h => s[h] !== null), ends = RUSH.map(r => r[1]).filter(h => s[h] !== null), edges = [...starts, ...ends];
+  const marks = [...new Set([minH, 8, 18, maxH])].filter(h => s[h] !== null && !edges.includes(h));
+  g += `<g class="ncFixed">${edges.map(h => `<circle cx="${x(h)}" cy="${y(s[h])}" r="4.5" fill="#ff2e93" stroke="#fff" stroke-width="2"/>`).join('')}
+    ${marks.map(h => `<circle cx="${x(h)}" cy="${y(s[h])}" r="5" fill="#fff" stroke="#ff2e93" stroke-width="2.5"/>`).join('')}
+    ${starts.map(h => lab(h, -7, 'end')).join('')}${ends.map(h => lab(h, 7, 'start')).join('')}${marks.map(h => lab(h, 0, 'middle', starts.some(a => a > h && x(a) - x(h) < 48) || ends.some(b => b < h && x(h) - x(b) < 48))).join('')}</g>`;   // within 48 px of an edge label: write it below the point
   // pointer readout: guide line + dot + label, snapped to the nearest hour
   g += `<g class="ncHover" opacity="0"><line class="ncGuide" y1="${m.t}" y2="${H - m.b}" stroke="#121316" stroke-width="1" stroke-dasharray="3 3"/>
     <circle class="ncDot" r="6.5" fill="#ff2e93" stroke="#fff" stroke-width="3"/>
-    <g class="ncTip"><rect width="164" height="74" rx="10" fill="#121316"/>
+    <g class="ncTip"><rect width="196" height="74" rx="10" fill="#121316"/>
       <text class="ncT1" x="12" y="20" font-size="11" fill="#c9cbd2" ${font}></text>
       <text class="ncT2" x="12" y="41" font-size="15" font-weight="800" fill="#fff" ${font}></text>
       <text class="ncT3" x="12" y="61" font-size="11" font-weight="700" fill="#ff7ab8" ${font}></text></g></g>
     <rect class="ncHit" x="${m.l - 10}" y="0" width="${W - m.l - m.r + 20}" height="${H}" fill="transparent"/>`;
-  const svg = document.getElementById('heroChart');
   svg.innerHTML = g;
   const hov = svg.querySelector('.ncHover'), fixed = svg.querySelector('.ncFixed'), tip = svg.querySelector('.ncTip');
+  const short = P.name().split(' ')[0];
   const show = h => {
-    h = Math.max(0, Math.min(23, h)); svg.dataset.h = h;
-    const px = x(h), py = y(s[h]), peak = (h >= 7 && h <= 9) || (h >= 17 && h <= 19), d = Math.round((s[h] / s[3] - 1) * 100);
+    h = Math.max(0, Math.min(23, h)); if (s[h] === null) return; svg.dataset.h = h;
+    const px = x(h), py = y(s[h]), peak = RUSH.find(([a, b]) => h >= a && h <= b), d = Math.round((s[h] / lo - 1) * 100);
     svg.querySelector('.ncGuide').setAttribute('x1', px); svg.querySelector('.ncGuide').setAttribute('x2', px);
     svg.querySelector('.ncDot').setAttribute('cx', px); svg.querySelector('.ncDot').setAttribute('cy', py);
-    svg.querySelector('.ncT1').textContent = `${hh(h)}・${DT('WD')}${peak ? L('・上下班尖峰', ' · rush hour') : ''}`;
-    svg.querySelector('.ncT2').textContent = `NO₂ ${s[h].toFixed(1)} ppb`;
-    svg.querySelector('.ncT3').textContent = h === 3 ? L('比較基準：凌晨 03 時', 'baseline: 03:00')
-      : L(`比凌晨 03 時${d >= 0 ? '高' : '低'} ${Math.abs(d)}%`, `${Math.abs(d)}% ${d >= 0 ? 'higher' : 'lower'} than 03:00`);
-    const tx = Math.max(m.l, Math.min(W - m.r - 164, px - 82)), ty = py - 74 - 16 < 2 ? py + 16 : py - 74 - 16;
+    svg.querySelector('.ncT1').textContent = `${hh(h)}・${DT(storyChart.dt)}${peak ? `・${peak[2]()} ${hh(peak[0])}–${hh(peak[1])}` : ''}`;
+    svg.querySelector('.ncT2').textContent = `${short} ${s[h].toFixed(1)}${P.unit ? ' ' + P.unit : ''}`;
+    svg.querySelector('.ncT3').textContent = h === minH ? L('一天中最低的時段', 'lowest hour of the day')
+      : L(`比一天最低（${String(minH).padStart(2, '0')} 時）${d >= 0 ? '高' : '低'} ${Math.abs(d)}%`, `${Math.abs(d)}% ${d >= 0 ? 'above' : 'below'} the day's lowest (${hh(minH)})`);
+    const tx = Math.max(m.l, Math.min(W - m.r - 196, px - 98)), ty = py - 74 - 16 < 2 ? py + 16 : py - 74 - 16;
     tip.setAttribute('transform', `translate(${tx},${ty})`);
     hov.setAttribute('opacity', 1); fixed.setAttribute('opacity', 0.25);
   };
@@ -1852,14 +2033,19 @@ function renderIntro() {
   svg.onfocus = () => show(8);
   svg.onkeydown = e => { const h = svg.dataset.h === undefined ? 8 : +svg.dataset.h;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(h + (e.key === 'ArrowRight' ? 1 : -1)); } };
-  // draw the line in when the chart first scrolls into view
+  // draw the line in when the chart first scrolls into view, and again after each tab switch
   const line = svg.querySelector('.ncLine');
-  if (!REDUCED_MOTION && !svg.dataset.drawn && 'IntersectionObserver' in window) {
+  if (REDUCED_MOTION) return;
+  if (redraw) { line.classList.add('ncHidden'); void line.getBoundingClientRect(); requestAnimationFrame(() => line.classList.remove('ncHidden')); }
+  else if (!svg.dataset.drawn && 'IntersectionObserver' in window) {
     line.classList.add('ncHidden');
     const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { svg.dataset.drawn = 1; line.classList.remove('ncHidden'); io.disconnect(); } }, { threshold: 0.4 });
     io.observe(svg);
   }
 }
+matchMedia('(max-width:760px)').addEventListener('change', () => renderStoryChart());
+document.getElementById('ncPol').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== storyChart.pol) { storyChart.pol = v; renderStoryChart(true); } };
+document.getElementById('ncDt').onclick = e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== storyChart.dt) { storyChart.dt = v; renderStoryChart(true); } };
 
 // Hero route: the real outline of 大安森林公園 (OSM) drawn as a loop, with the air numbers of its nearest station
 function renderHeroRoute() {
@@ -1871,20 +2057,14 @@ function renderHeroRoute() {
   const k = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0)), ox = (W - (x1 - x0) * k) / 2, oy = (H - (y1 - y0) * k) / 2;
   const P = p => [ox + (p[0] * kx - x0) * k, oy + (y1 - p[1]) * k];
   const pts = ring.map(P), d = pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('') + 'Z';
-  let km = '', run = 0, next = 1;          // a dot at every full kilometre along the loop
-  for (let i = 1; i < ring.length; i++) {
-    const seg = distKm(ring[i - 1], ring[i]);
-    while (seg > 0 && run + seg >= next) { const t = (next - run) / seg, a = pts[i - 1], b = pts[i], q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      km += `<circle cx="${q[0]}" cy="${q[1]}" r="5" fill="#fff"/><text x="${q[0] + 10}" y="${q[1] + 4}" font-size="12" font-weight="800" fill="#fff">${next} km</text>`; next++; }
-    run += seg;
-  }
-  const s0 = pts[0], flag = [...Array(6).keys()].map(i => `<rect x="${s0[0] + 14 + (i % 3) * 6}" y="${s0[1] - 26 + Math.floor(i / 3) * 6}" width="6" height="6" fill="${(i + Math.floor(i / 3)) % 2 ? '#fff' : '#ff2e93'}"/>`).join('');
+  // just the glowing loop and its START point (no kilometre dots, no flag)
+  const s0 = pts[0];
   document.getElementById('heroRoute').innerHTML = `<defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter></defs>
     <path d="${d}" fill="none" stroke="#ff2e93" stroke-width="12" stroke-linejoin="round" opacity=".7" filter="url(#glow)"/>
     <path d="${d}" fill="none" stroke="#ff2e93" stroke-width="4" stroke-linejoin="round"/>
-    ${km}<circle cx="${s0[0]}" cy="${s0[1]}" r="7" fill="#fff" stroke="#ff2e93" stroke-width="3"/>
-    <text x="${s0[0] - 12}" y="${s0[1] + 24}" font-size="12" font-weight="800" letter-spacing="1.5" fill="#fff">START</text>${flag}`;
-  const pr = park.properties, st = byName[pr.nearest], a6 = valueAt(st, 'WD', 'AQI', 6)[0], n6 = valueAt(st, 'WD', 'NO2', 6)[0], n8 = valueAt(st, 'WD', 'NO2', 8)[0];
+    <circle cx="${s0[0]}" cy="${s0[1]}" r="7" fill="#fff" stroke="#ff2e93" stroke-width="3"/>
+    <text x="${s0[0] - 12}" y="${s0[1] + 24}" font-size="12" font-weight="800" letter-spacing="1.5" fill="#fff">START</text>`;
+  const pr = park.properties, st = byName[pr.nearest], a6 = valueAt(st, 'WD', 'AQI', 6, 'ALL')[0], n6 = valueAt(st, 'WD', 'NO2', 6, 'ALL')[0], n8 = valueAt(st, 'WD', 'NO2', 8, 'ALL')[0];
   const ov = (k, v, unit, dd) => `<div class="ov"><div class="k">${k}</div><div class="v">${v}${unit ? `<sup>${unit}</sup>` : ''}</div><div class="d">${dd}</div></div>`;
   document.getElementById('routeStats').innerHTML = ov(L('Loop 一圈', 'Loop'), pr.perimeter_km.toFixed(2), 'km', L('大安森林公園外圈', 'Daan Forest Park outer loop'))
     + ov('AQI 06:00', a6 === null ? '—' : Math.round(a6), '', `${DT('WD')}・${PN(pr.nearest)}`)
@@ -1895,22 +2075,22 @@ function renderHeroRoute() {
 
 // "Today" card: the current Taipei hour, the 12-station mean for that weekday type, and the better hours of the day
 function renderAdvice() {
-  const now = taipeiNow(), dt = now.wd === 0 || now.wd === 6 ? 'WE' : 'WD', h = now.h;
-  const v = cityMean(dt, 'AQI', h), idx = v === null ? -1 : BREAKS.AQI.filter(b => v >= b).length, col = idx < 0 ? '#bdbdbd' : AQI_RAMP[idx];
-  const best = [...Array(24).keys()].filter(x => x >= 5 && x <= 22).map(x => ({ x, a: cityMean(dt, 'AQI', x) })).filter(o => o.a !== null)
+  const now = taipeiNow(), dt = now.wd === 0 || now.wd === 6 ? 'WE' : 'WD', h = now.h, se = seasonOfMonth(now.mo);     // today's season
+  const v = cityMean(dt, 'AQI', h, se), idx = v === null ? -1 : BREAKS.AQI.filter(b => v >= b).length, col = idx < 0 ? '#bdbdbd' : AQI_RAMP[idx];
+  const best = [...Array(24).keys()].filter(x => x >= 5 && x <= 22).map(x => ({ x, a: cityMean(dt, 'AQI', x, se) })).filter(o => o.a !== null)
     .sort((a, b) => a.a - b.a).slice(0, 3).map(o => o.x).sort((a, b) => a - b);
-  const n = cityMean(dt, 'NO2', h), n3 = cityMean(dt, 'NO2', 3), peak = [7, 8, 9, 17, 18, 19].includes(h);
+  const n = cityMean(dt, 'NO2', h, se), n3 = cityMean(dt, 'NO2', 3, se), peak = [7, 8, 9, 17, 18, 19].includes(h);
   const tip = n === null ? '' : peak ? L(`現在是上下班尖峰，NO₂（和車流相關）約 <b>${n.toFixed(1)} ppb</b>，比凌晨 03 時高 ${Math.round((n / n3 - 1) * 100)}%。`,
       `It is rush hour: NO₂ (traffic-related) is about <b>${n.toFixed(1)} ppb</b>, ${Math.round((n / n3 - 1) * 100)}% higher than at 03:00. `)
     : L(`現在不是上下班尖峰，NO₂ 約 <b>${n.toFixed(1)} ppb</b>。`, `It is not rush hour; NO₂ is about <b>${n.toFixed(1)} ppb</b>. `);
   const target = best.find(x => x > h) ?? best[0];
   const hrs = best.map(x => String(x).padStart(2, '0'));
   document.getElementById('advice').innerHTML = `<div class="badge" style="background:${col}2e"><b>${v === null ? '—' : Math.round(v)}</b><span>AQI</span></div>
-    <div><h3>${L(`現在 ${hh(h)}・${DT(dt)}｜空氣${idx < 0 ? '無資料' : AQI_NAMES[idx]}`, `Now ${hh(h)} · ${DT(dt)} | Air: ${idx < 0 ? 'no data' : AQI_NAMES[idx]}`)}</h3>
+    <div><h3>${L(`現在 ${hh(h)}・${DT(dt)}・${SEASONS[se][0].slice(0, 2)}｜空氣${idx < 0 ? '無資料' : AQI_NAMES[idx]}`, `Now ${hh(h)} · ${DT(dt)} · ${SEASONS[se][1].split(' ')[0]} | Air: ${idx < 0 ? 'no data' : AQI_NAMES[idx]}`)}</h3>
       <p>${tip}${L(`這一天 AQI 較低的時段是 <b>${hrs.join('、')} 時</b>。`, `The lower-AQI hours today are <b>${hrs.map(x => x + ':00').join(', ')}</b>.`)}</p>
-      <div class="note">${L('12 站平均；依 2026/09/17–10/16 同一星期類型、同一小時的平均推算，不是即時預報。', '12-station mean, estimated from the same day type and hour over 2026/09/17–10/16; not a live forecast.')}</div></div>
+      <div class="note">${L(`12 站平均；依 2025/11–2026/10 一年資料中，${SE(se)}同一星期類型、同一小時的平均推算，不是即時預報。`, `12-station mean, from ${SE(se)} days of the same day type and hour in the Nov 2025 – Oct 2026 data; not a live forecast.`)}</div></div>
     <button id="adviceGo">${L(`在地圖上看 ${hh(target)} →`, `See ${hh(target)} on the map →`)}</button>`;
-  document.getElementById('adviceGo').onclick = () => { state.dt = dt; state.station = null; showApp(); setHour(target); };
+  document.getElementById('adviceGo').onclick = () => { state.dt = dt; state.season = se; state.station = null; showApp(); setHour(target); };
 }
 
 // ---- Views: intro <-> map ----
@@ -2027,10 +2207,10 @@ document.getElementById('locBtn').onclick = () => {
 };
 
 // ---- Find places and the nearest upcoming hour for an AQI category ----
-// "Upcoming" counts from the current Taipei clock time; values are the 30-day hour means, not a forecast.
+// "Upcoming" counts from the current Taipei clock time; values are hour means of the selected season, not a forecast.
 const taipeiNow = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', hourCycle: 'h23',
-  weekday: 'short', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date()).map(x => [x.type, x.value]));
-  return { h: +p.hour, m: p.minute, wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) }; };
+  weekday: 'short', month: 'numeric', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { h: +p.hour, m: p.minute, mo: +p.month, wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) }; };
 let aqiPick = null;
 function renderAqiFind() {
   document.getElementById('aqiFind').innerHTML = AQI_NAMES.map((n, i) =>
@@ -2048,8 +2228,8 @@ function renderAqiFind() {
   const clock = `${String(now.h).padStart(2, '0')}:${now.m}`;
   out.innerHTML = `<div class="note">${L(`現在 ${clock}（臺北時間）起，各測站最近一次「${AQI_NAMES[aqiPick]}」的時段：`, `From now (${clock} Taipei time), the next “${AQI_NAMES[aqiPick]}” hour at each station:`)}</div>` +
     (hits.length ? hits.slice(0, 12).map((x, i) => `<button data-i="${i}"><span>${PN(x.s.name)}</span><span class="num">${x.k === 0 ? L('現在', 'now') : L(`${hh(x.h)}（${x.k} 小時後）`, `${hh(x.h)} (in ${x.k} h)`)}・AQI ${Math.round(x.v)}</span></button>`).join('')
-      : `<div style="margin-top:4px">${L('9/17–10/16 的同時段平均中，沒有任何測站出現這個等級。', 'No station reaches this level in the 9/17–10/16 hourly means.')}</div>`) +
-    `<div class="note" style="margin-top:4px">${L('依 2026/09/17–10/16 同一小時的平均推算，不是即時預報。', 'Estimated from same-hour means over 2026/09/17–10/16; not a live forecast.')}</div>`;
+      : `<div style="margin-top:4px">${L(`${SE(state.season)}的同時段平均中，沒有任何測站出現這個等級。`, `No station reaches this level in the ${SE(state.season)} hourly means.`)}</div>`) +
+    `<div class="note" style="margin-top:4px">${L(`依 2025/11–2026/10 資料中${SE(state.season)}同一小時的平均推算，不是即時預報。`, `Estimated from same-hour means, ${SE(state.season)}, Nov 2025 – Oct 2026; not a live forecast.`)}</div>`;
   out.onclick = e => {
     const b = e.target.closest('button[data-i]'); if (!b) return;
     const x = hits[+b.dataset.i];
@@ -2164,10 +2344,11 @@ const isPhone = () => matchMedia('(max-width:760px)').matches;
 function tourSteps() {
   return isPhone() ? [
     { sel: ['#topControls', '#nowWrap'], where: L('上方', 'Top'), t: L('切換與數據卡', 'Switches & tiles'),
-      b: L('上方切換污染物（<b>AQI、NO₂、PM2.5、O₃</b>）與<b>平日／假日</b>。下面的數據卡顯示目前地點或路線的空氣、樹蔭、人行道與車流。',
-        'Switch the pollutant (<b>AQI, NO₂, PM2.5, O₃</b>) and <b>weekday / weekend</b> at the top. The tiles below show air, trees, sidewalks and traffic for your location or route.') },
+      b: L('上方切換污染物（<b>AQI、NO₂、PM2.5、O₃</b>）。下面的數據卡顯示目前地點或路線的空氣、樹蔭、人行道與車流。',
+        'Switch the pollutant (<b>AQI, NO₂, PM2.5, O₃</b>) at the top. The tiles below show air, trees, sidewalks and traffic for your location or route.') },
     { sel: ['#timeBar'], where: L('中間', 'Middle'), t: L('時間軸', 'Time bar'),
-      b: L('拖動滑桿或按 ▶ 換時段，地圖跟著變。色格<b>綠色＝當天空氣較好</b>的時段，上方黑點是最好的 3 個小時。', 'Drag the slider or press ▶ to change the hour; the map follows. <b>Green cells = the cleaner hours of the day</b>; dots mark the best 3.') },
+      b: L('每根長條是一個小時的空氣：<b>綠＝好、黃＝普通、紅＝差</b>，規劃出的路線也用同樣的顏色。可切換<b>平日／假日、季節</b>；按「<b>找適合跑步的時段</b>」會標出最好的出發時間。',
+        'Each bar is one hour of air: <b>green = good, yellow = moderate, red = poor</b>, the same colours as planned routes. Switch <b>weekday / weekend and season</b>; <b>Find a good time to run</b> marks the best start.') },
     { sel: ['#sheetBar'], where: L('下方', 'Bottom'), t: L('路線規劃・圖層與時段', 'Route planner · Layers & time'),
       b: L('點這裡展開抽屜：「<b>路線規劃</b>」設定起終點、算出推薦路線；「<b>圖層與時段</b>」開關人行道、樹蔭、車流等圖層。', 'Open the drawer here: <b>Route planner</b> sets a start and finish and finds a recommended route; <b>Layers & time</b> turns sidewalks, shade, traffic and more on or off.') }]
   : [
@@ -2175,8 +2356,8 @@ function tourSteps() {
       b: L('勾選要看的圖層：<b>空氣推估面、人行道、樹蔭、公園、商圈市集、車流、捷運人流</b>。下面還能依空品等級找時段、看 24 小時變化與資料來源。',
         'Choose what to show: <b>air estimate, sidewalks, tree shade, parks, markets, traffic, MRT crowds</b>. Below, find hours by AQI level and see the 24-hour profile and data sources.') },
     { sel: ['#topControls', '#nowWrap', '#timeBar'], where: L('中間', 'Centre'), t: L('地圖、數據卡與時間軸', 'Map, tiles & time bar'),
-      b: L('上方切換污染物與<b>平日／假日</b>；左上數據卡顯示目前地點或路線的空氣、樹蔭、人行道、車流。下方<b>時間軸</b>拖動或按 ▶ 換時段，綠色格＝當天空氣較好的時段。點地圖上的測站可看詳細數值。',
-        'Switch the pollutant and <b>weekday / weekend</b> at the top; the tiles show air, trees, sidewalks and traffic for your location or route. Drag the <b>time bar</b> or press ▶ to change the hour; green cells = the cleaner hours. Click a station on the map for details.') },
+      b: L('上方切換污染物；左上數據卡顯示目前地點或路線的空氣、樹蔭、人行道、車流。下方<b>時間軸</b>每根長條是一個小時：<b>綠＝好、黃＝普通、紅＝差</b>（規劃的路線也用同樣顏色），可切換平日／假日與季節，按「<b>找適合跑步的時段</b>」標出最佳出發時間。',
+        'Switch the pollutant at the top; the tiles show air, trees, sidewalks and traffic for your location or route. In the <b>time bar</b> each bar is one hour: <b>green = good, yellow = moderate, red = poor</b> (planned routes use the same colours). Switch weekday / weekend and season, and press <b>Find a good time to run</b> for the best start.') },
     { sel: ['#rightPanel'], where: L('右側', 'Right'), t: L('路線規劃', 'Route planner'),
       b: L('設定<b>起點</b>（點地圖、GPS 或行政區）與<b>終點</b>，勾選在意的條件（空氣、樹蔭、人行道、避開車流／人潮／商圈），按「<b>規劃路線</b>」比較推薦路線與最短路線。',
         'Set a <b>start</b> (click the map, GPS or a district) and a <b>finish</b>, tick what matters (air, shade, sidewalks, avoiding traffic / crowds / markets), then press <b>Plan route</b> to compare the recommended and shortest routes.') }];

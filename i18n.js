@@ -29,8 +29,8 @@ const STATIC_EN = {
   '研究故事': 'Story', '資料限制': 'Limitations', '進入地圖': 'Open the map',
   '臺北・跑者・空氣品質': 'TAIPEI · RUNNERS · AIR QUALITY',
   '跑步之前，': 'Before you run,', '先看一眼空氣。': 'check the air.',
-  '跑步時每分鐘吸入的空氣是靜止時的好幾倍。我們把臺北 12 個空品測站 30 天的逐時資料，和跑者常去的公園、河濱、人行道與樹蔭放在同一張地圖上，讓你挑一個空氣比較乾淨的時段與路線出門。':
-    'You breathe several times more air per minute when running than at rest. We put 30 days of hourly data from Taipei’s 12 air-quality stations on one map, together with the parks, riversides, sidewalks and tree shade runners use, so you can pick a cleaner hour and route.',
+  '跑步時每分鐘吸入的空氣是靜止時的好幾倍。我們把臺北 12 個空品測站一整年（2025/11–2026/10）的逐時資料，和跑者常去的公園、河濱、人行道與樹蔭放在同一張地圖上，讓你挑一個空氣比較乾淨的時段與路線出門。':
+    'You breathe several times more air per minute when running than at rest. We put a full year (Nov 2025 – Oct 2026) of hourly data from Taipei’s 12 air-quality stations on one map, together with the parks, riversides, sidewalks and tree shade runners use, so you can pick a cleaner hour and route.',
   '時間軸分色：找出你這裡空氣較好的時段': 'Colour-coded time bar: find the cleaner hours where you are',
   '自動規劃路線：避開車多、人潮與夜市': 'Automatic routes that avoid heavy traffic, crowds and night markets',
   '人行道、樹蔭、車流，一張地圖看完': 'Sidewalks, tree shade and traffic on one map',
@@ -60,8 +60,8 @@ const STATIC_EN = {
     'On the same route, traffic-related pollution can more than double depending on the hour. The map helps you compare hours; to compare two routes, this data is not detailed enough.',
   '只有 12 個測站：路線與公園的數值是「最近測站」的值，全區面是依距離推估，都不是現場實測。':
     'Only 12 stations: values for routes and parks come from the nearest station, and the city-wide surface is estimated by distance. None of it is measured on site.',
-  '只有 2026/09/17–10/16 的 30 天秋季資料，代表「通常」的情況，不是即時預報。':
-    'Only 30 days of autumn data (2026/09/17–10/16): it shows typical conditions, not a live forecast.',
+  '數值是 2025/11–2026/10 一年的逐時平均（也可分季節看），代表「通常」的情況，不是即時預報；國定假日沒有另外排除。':
+    'Values are hourly means over one year (Nov 2025 – Oct 2026, also by season): typical conditions, not a live forecast; public holidays are not removed.',
   '這些都是暴露的替代指標，不能用來證明對肺部健康的影響。': 'These are proxy indicators of exposure and cannot prove effects on lung health.',
   '挑一個時段，跑一條你的路線': 'Pick an hour, run your route',
   '拖動時間軸、在地圖上點選起點與終點，或匯入 GPX。': 'Drag the time bar, pick a start and a finish on the map, or import a GPX file.',
@@ -87,6 +87,9 @@ const STATIC_EN = {
   '依空品等級找時段與地點': 'Find hours and places by AQI level', '24 小時變化': '24-hour profile', '24 小時折線圖': '24-hour line chart',
   '點曲線可跳到該小時。灰色虛線＝12 站平均。': 'Click the curve to jump to that hour. Grey dashed line = 12-station mean.',
   '資料來源與檢核': 'Sources and checks',
+  // time bar (AQI bar chart)
+  '全年': 'Year', '冬': 'Winter', '春': 'Spring', '夏': 'Summer', '秋': 'Autumn', '官方標準': 'Official', '相對比較': 'Relative',
+  '找適合跑步的時段': 'Find a good time to run', '污染物': 'Pollutant', '平日或假日': 'Weekday or weekend', '24 小時空氣品質長條圖，點一根跳到該小時': '24-hour air-quality bars; click one to jump to that hour',
   // right card
   '起點・我的位置': 'Start · my location', '尚未設定': 'Not set', '地圖點選': 'Pick on map', '選擇行政區': 'Choose a district',
   '行政區': 'District', '清除': 'Clear', '終點・想跑到哪裡': 'Finish · where to?', '捷運站、公園、路名…': 'MRT station, park, road…',

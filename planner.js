@@ -246,7 +246,7 @@ function warmAround(pt) {
 // ---- planning ----
 function planCtx() {
   const vals = D.stations.map(s => valueAt(s, state.dt, 'AQI', state.hour)[0]).filter(v => v !== null);
-  return { dt: state.dt, h: state.hour, key: state.dt + state.hour, aqiLo: Math.min(...vals), aqiHi: Math.max(...vals) };
+  return { dt: state.dt, h: state.hour, se: state.season, key: state.dt + state.hour + state.season, aqiLo: Math.min(...vals), aqiHi: Math.max(...vals) };
 }
 function runPlan() {
   const out = document.getElementById('planOut');
@@ -292,7 +292,7 @@ function gainsOf(a, b) {             // the recommended route (a) against the sh
 function routeCard(k, s, title, badge, sum) {
   const sel = PLAN.sel === k;
   return `<div class="rcard${sel ? ' sel' : ''}" data-k="${k}" role="button" tabindex="0" aria-pressed="${sel}" title="${L('點一下在地圖上顯示這條路線', 'Click to show this route on the map')}">
-    <div class="hd"><span class="swatch ${k}"></span>${title}${badge ? `<span class="badge">${badge}</span>` : ''}</div>
+    <div class="hd"><span class="swatch ${k}" data-k="${k}" style="background:${routeColours(k)?.mean || '#9aa0a6'}" title="${L('顏色＝這條路線在目前時段的空氣（綠、黃、紅）', 'Colour = air on this route at the selected hour (green / yellow / red)')}"></span>${title}${badge ? `<span class="badge">${badge}</span>` : ''}</div>
     <div class="stats"><div><b>${fmtKm(s.len)}<small>km</small></b><span>${L('距離', 'Distance')}</span></div>
       <div><b>${s.aqi === null ? '—' : s.aqi.toFixed(0)}</b><span>${L('平均 AQI', 'Mean AQI')}</span></div>
       <div><b>${s.per100.toFixed(1)}</b><span>${L('樹／100 m', 'Trees/100 m')}</span></div></div>
@@ -316,7 +316,7 @@ function renderPlan() {
     [L('經過商圈市集（營業中）', 'Open markets passed'), a.shops + pl, b.shops + pl, a.shops, b.shops, true],
     [L('走在營業中的夜市街道', 'On open night-market streets'), Math.round(a.marketLen) + ' m', Math.round(b.marketLen) + ' m', a.marketLen, b.marketLen, true]];
   const mark = (x, y, low) => x === null || y === null || Math.abs(x - y) < 1e-9 ? '' : ((x < y) === low ? ' class="better"' : '');
-  const stale = R.ctx.dt !== state.dt || R.ctx.h !== state.hour;
+  const stale = R.ctx.dt !== state.dt || R.ctx.h !== state.hour || R.ctx.se !== state.season;
   const sep = L('、', ', '), openD = [...out.querySelectorAll('details.more')].map(d => d.open);
   const classes = CLASS_NAME.map((n, i) => `${n} ${CLASS_CAR[i]}`).join(sep);
   out.innerHTML = `<div class="note" style="margin-top:12px">${L('依', 'For')} <b>${DT(R.ctx.dt)} ${hh(R.ctx.h)}</b>${L(' 計算', '')}・${R.keys.length ? R.keys.map(k => PREFS.find(p => p.k === k).n).join(sep) : L('未選偏好（等於最短）', 'no preferences (same as shortest)')}</div>
@@ -324,7 +324,7 @@ function renderPlan() {
     ${routeCard('rec', a, L('推薦路線', 'Recommended'), R.keys.length ? L('依你的偏好', 'your preferences') : '', same ? L('和最短路線相同。', 'Same as the shortest route.') : gainsOf(a, b).join(L('，', ', ')) + L('。', '.'))}
     ${same ? '' : routeCard('short', b, L('最短路線', 'Shortest'), '', L('只看距離，不考慮其他條件。', 'Distance only; nothing else considered.'))}
     <details class="more"${openD[0] ? ' open' : ''}><summary>${L('看全部指標', 'All measures')}</summary>
-      <table class="cmp"><thead><tr><th></th><th><span class="swatch rec"></span> ${L('推薦', 'Rec.')}</th><th><span class="swatch short"></span> ${L('最短', 'Shortest')}</th></tr></thead>
+      <table class="cmp"><thead><tr><th></th><th><span class="swatch rec" style="background:${routeColours('rec')?.mean || '#9aa0a6'}"></span> ${L('推薦', 'Rec.')}</th><th><span class="swatch short" style="background:${routeColours('short')?.mean || '#9aa0a6'}"></span> ${L('最短', 'Shortest')}</th></tr></thead>
       <tbody>${rows.map(r => `<tr><td>${r[0]}</td><td${mark(r[3], r[4], r[5])}>${r[1]}</td><td${mark(r[4], r[3], r[5])}>${r[2]}</td></tr>`).join('')}</tbody></table></details>
     <details class="more"${openD[1] ? ' open' : ''}><summary>${L('怎麼算的', 'How it works')}</summary><div class="note" style="margin-top:6px">${LANG === 'en' ? `
       Network: OpenStreetMap walkable ways (${G.edges.length.toLocaleString()} edges). The start and finish each snap to the nearest junction (${Math.round(R.snapM[0])} m / ${Math.round(R.snapM[1])} m).
@@ -369,13 +369,44 @@ function kmMarks(coords) {           // a dot every full kilometre along the lin
   }
   return { type: 'FeatureCollection', features: f };
 }
+// ---- Route colours = the time bar colours (official: green / yellow / red; relative: pink-to-grey neon) ----
+// The line is cut into ~80 m pieces; each piece gets the estimated value (12-station IDW) at the selected hour,
+// coloured with colourScale() — official AQI levels, or this route's own 24-hour range in relative mode.
+const ROUTE_PIECE_M = 80;
+function routePieces(coords) {
+  const out = []; let cur = [coords[0]], run = 0;
+  for (let i = 1; i < coords.length; i++) {
+    cur.push(coords[i]); run += dM(coords[i - 1], coords[i]);
+    if (run >= ROUTE_PIECE_M || i === coords.length - 1) { out.push(cur); cur = [coords[i]]; run = 0; }
+  }
+  return out.map(p => ({ coords: p, mid: p[Math.floor(p.length / 2)] }));
+}
+function routeColours(k) {
+  const R = PLAN.res; if (!R) return null;
+  const r = R[k], key = `${state.dt}|${state.pol}|${state.season}`;
+  if (!r.pieces) r.pieces = routePieces(r.coords);
+  if (r.colKey !== key) {                       // 24 hourly values per piece, plus the route mean, for this day type / pollutant / season
+    r.pieces.forEach(p => { p.v = [...Array(24).keys()].map(h => idwAt(p.mid, state.dt, state.pol, h)); });
+    r.mean = [...Array(24).keys()].map(h => { const v = r.pieces.map(p => p.v[h]).filter(x => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
+    r.colKey = key;
+  }
+  // official: green / yellow / red; relative: neon pink (cleanest hours of this route's day) fading to grey, glow strength to match
+  const cs = colourScale(r.mean), h = state.hour;
+  return { tier: cs.tier, pieces: r.pieces.map(p => cs.col(p.v[h]) || '#9aa0a6'), glows: r.pieces.map(p => cs.glow(p.v[h])),
+    mean: cs.col(r.mean[h]) || '#9aa0a6' };
+}
 function refreshPlan() {
   if (!map.getSource('plan')) return;
   const R = PLAN.res, f = [];
-  if (R) for (const k of ['short', 'rec']) f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: R[k].coords }, properties: { k, sel: PLAN.sel === k } });
-  f.sort((x, y) => x.properties.sel - y.properties.sel);     // the selected line is drawn last
+  if (R) {
+    const other = PLAN.sel === 'rec' ? 'short' : 'rec';
+    f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: R[other].coords }, properties: { k: other, sel: false } });
+    const col = routeColours(PLAN.sel);         // the selected line is drawn last, piece by piece
+    R[PLAN.sel].pieces.forEach((p, i) => f.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: p.coords }, properties: { k: PLAN.sel, sel: true, c: col.pieces[i], g: +col.glows[i].toFixed(2) } }));
+  }
   map.getSource('plan').setData({ type: 'FeatureCollection', features: f });
   map.getSource('plan-km').setData(R ? kmMarks(R[PLAN.sel].coords) : emptyFC);
+  document.querySelectorAll('#planOut .swatch[data-k]').forEach(s => { const c = routeColours(s.dataset.k); if (c) s.style.background = c.mean; });
 }
 let endMarker = null;
 function setEnd(pt, name) {
@@ -456,11 +487,11 @@ function initPlanner() {
   map.addLayer({ id: 'plan-alt', type: 'line', source: 'plan', filter: ['!', ['get', 'sel']], layout: round,
     paint: { 'line-color': '#55585f', 'line-width': 4, 'line-dasharray': [1, 1.5], 'line-opacity': 0.95 } });
   map.addLayer({ id: 'plan-glow', type: 'line', source: 'plan', filter: ['get', 'sel'], layout: round,
-    paint: { 'line-color': '#ff2e93', 'line-width': 22, 'line-blur': 9, 'line-opacity': 0.65 } });
+    paint: { 'line-color': ['get', 'c'], 'line-width': 22, 'line-blur': 9, 'line-opacity': ['coalesce', ['get', 'g'], 0.55] } });
   map.addLayer({ id: 'plan-casing', type: 'line', source: 'plan', filter: ['get', 'sel'], layout: round,
     paint: { 'line-color': '#ffffff', 'line-width': 9 } });
   map.addLayer({ id: 'plan-line', type: 'line', source: 'plan', filter: ['get', 'sel'], layout: round,
-    paint: { 'line-color': '#ff2e93', 'line-width': 5 } });
+    paint: { 'line-color': ['get', 'c'], 'line-width': 5 } });
   map.addLayer({ id: 'plan-km', type: 'circle', source: 'plan-km',
     paint: { 'circle-radius': 5, 'circle-color': '#ffffff', 'circle-stroke-color': '#121316', 'circle-stroke-width': 2 } });
   map.addLayer({ id: 'plan-km-label', type: 'symbol', source: 'plan-km',
