@@ -8,8 +8,10 @@ $src = Join-Path (Split-Path $PSScriptRoot -Parent) 'runner-air-map'
 $dst = $PSScriptRoot
 
 foreach ($f in 'index.html', 'i18n.js', 'planner.js') { Copy-Item (Join-Path $src $f) (Join-Path $dst $f) -Force }
-if (Test-Path (Join-Path $dst 'data')) { Remove-Item (Join-Path $dst 'data') -Recurse -Force }
-Copy-Item (Join-Path $src 'data') (Join-Path $dst 'data') -Recurse -Force
+foreach ($d in 'data', 'assets') {           # data files and images (logos)
+  if (Test-Path (Join-Path $dst $d)) { Remove-Item (Join-Path $dst $d) -Recurse -Force }
+  if (Test-Path (Join-Path $src $d)) { Copy-Item (Join-Path $src $d) (Join-Path $dst $d) -Recurse -Force }
+}
 if (-not (Test-Path (Join-Path $dst '.nojekyll'))) { New-Item -ItemType File (Join-Path $dst '.nojekyll') | Out-Null }
 
 Push-Location $dst

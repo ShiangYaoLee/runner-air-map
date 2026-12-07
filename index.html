@@ -131,6 +131,14 @@
   .topbar .brand{font-weight:700;letter-spacing:.04em}
   .brandHome{text-decoration:none;border-radius:12px;padding:6px 10px 6px 6px;margin-left:-6px;transition:background .15s}
   .brandHome:hover{background:var(--mist)} .brandHome:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* GTAir logo (pink) with a neon glow: two soft pink shadows (no tight one, so the small counters stay open) + a slow, gentle pulse */
+  .brandLogo{display:block;height:30px;width:auto;
+    filter:drop-shadow(0 0 5px rgba(255,46,147,.38)) drop-shadow(0 0 14px rgba(255,46,147,.22));
+    animation:neonPulse 3.2s ease-in-out infinite}
+  .brandHome:hover .brandLogo{filter:drop-shadow(0 0 1.5px rgba(255,72,165,.9)) drop-shadow(0 0 7px rgba(255,46,147,.6)) drop-shadow(0 0 18px rgba(255,46,147,.35))}
+  @keyframes neonPulse{0%,100%{opacity:1}50%{opacity:.86}}
+  @media (prefers-reduced-motion:reduce){.brandLogo{animation:none}}
+  .visuallyHidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .topbar .actions{display:flex;gap:8px}
   .ghost{border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer}
   .ghost:hover{border-color:var(--ink-3)}
@@ -456,7 +464,7 @@
     .grid3{grid-template-columns:1fr}
     .stat + .stat{padding-left:0;border-left:none;border-top:1px solid var(--line)}
     .chartFig{padding:14px 12px 10px}
-    .topbar{height:52px;padding:0 12px}
+    .topbar{height:52px;padding:0 12px} .brandLogo{height:24px}
     .topbar .panelToggle{display:none}
     #app{--sheet:46vh;--padL:12px;--padR:12px}
     #app.sheetPeek{--sheet:0px}
@@ -586,7 +594,7 @@
 <!-- ============ map tool ============ -->
 <div id="app" hidden data-tab="route">
   <header class="topbar">
-    <a class="brand brandHome" id="brandHome" href="#" title="回到首頁（研究故事）"><i></i>跑前空品地圖</a>
+    <a class="brand brandHome" id="brandHome" href="#" title="回到首頁（研究故事）"><img class="brandLogo" src="assets/gtair-pink.png" width="1200" height="266" alt="GTAir"><span class="visuallyHidden">跑前空品地圖</span></a>
     <div class="actions">
       <button class="ghost panelToggle" id="toggleLeft" aria-pressed="true">圖層與時段</button>
       <button class="ghost panelToggle" id="toggleRight" aria-pressed="true">路線規劃</button>
