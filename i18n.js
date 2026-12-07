@@ -65,7 +65,11 @@ const STATIC_EN = {
   '這些都是暴露的替代指標，不能用來證明對肺部健康的影響。': 'These are proxy indicators of exposure and cannot prove effects on lung health.',
   '挑一個時段，跑一條你的路線': 'Pick an hour, run your route',
   '拖動時間軸、在地圖上點選起點與終點，或匯入 GPX。': 'Drag the time bar, pick a start and a finish on the map, or import a GPX file.',
-  '首頁的背景是程式繪製的動態模糊效果，不是照片。': 'The home page background is a motion-blur effect drawn in code, not a photo.',
+  '首頁攝影照片由專題作者提供。': 'Home page photos provided by the project author.',
+  // poster home page
+  '跑步之前，先看一眼空氣。': 'Before you run, check the air.', '臺北 12 個空品測站・一整年逐時資料・跑者路線地圖': '12 Taipei air stations · a year of hourly data · a map for runners',
+  '往下看': 'Scroll', '今天怎麼跑': 'How to run today', '出門前，先挑一個時段。': 'Before you head out, pick an hour.',
+  '大安森林公園・外圈一圈': 'Daan Forest Park · one outer loop', '同一條路，早一點出門差多少？': 'Same route — what does going earlier change?', '跑者空氣品質地圖': 'Runner Air Quality Map',
   // map: top bar, floating controls, time bar
   '回到首頁（研究故事）': 'Back to the home page', '圖層與時段': 'Layers & time', '路線規劃': 'Route planner',
   '顯示上方工具列': 'Show the toolbar', '平日': 'Weekday', '假日': 'Weekend',
@@ -118,7 +122,7 @@ function translateStatic(root = document.body) {
     el.setAttribute(a, LANG === 'en' ? STATIC_EN[el[key]] : el[key]);
   }
   document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-Hant';
-  document.title = L('跑前空品地圖', 'Pre-Run Air Map');
+  document.title = L('GTAIR｜跑者空氣品質地圖', 'GTAIR | Runner Air Quality Map');
   for (const b of document.querySelectorAll('.langSw button')) b.setAttribute('aria-pressed', b.dataset.lang === LANG);
 }
 

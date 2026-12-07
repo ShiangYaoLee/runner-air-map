@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>跑前空品地圖</title>
+<title>GTAIR｜跑者空氣品質地圖</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap">
@@ -31,35 +31,61 @@
   #intro{background:var(--paper)}
   .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.06em;color:var(--ink)}
   .brand i{width:26px;height:26px;border-radius:8px;background:var(--accent);display:inline-block}
-  .heroX{position:relative;min-height:100vh;min-height:100svh;color:#fff;overflow:hidden;display:flex;flex-direction:column;background:#11171b;isolation:isolate}
-  .heroBg{position:absolute;inset:0;overflow:hidden;z-index:-1}
-  .heroBg i{position:absolute;display:block}
-  .heroBg .st{left:-25%;width:150%;border-radius:50%;transform:rotate(-7deg)}
-  .heroBg .s1{top:2%;height:34%;background:linear-gradient(90deg,transparent 5%,#2d434c 30%,#6d8992 52%,#33474f 75%,transparent);filter:blur(46px);opacity:.9}
-  .heroBg .s2{top:36%;height:16%;background:linear-gradient(90deg,transparent 18%,#ff2e93 46%,#ff8cc4 54%,transparent 78%);filter:blur(58px);opacity:.42}
-  .heroBg .s3{top:52%;height:34%;background:linear-gradient(90deg,transparent,#1f2d33 22%,#4d6871 58%,#22333a 82%,transparent);filter:blur(52px);opacity:.95}
-  .heroBg .s4{top:70%;height:14%;background:linear-gradient(90deg,transparent 30%,#36c3d1 60%,transparent 85%);filter:blur(60px);opacity:.22}
-  .heroBg .lines{inset:0;background:repeating-linear-gradient(173deg,rgba(255,255,255,.045) 0 2px,transparent 2px 11px);filter:blur(1.6px)}
-  .heroBg .leak{inset:-30% 45% 35% -25%;background:radial-gradient(closest-side,rgba(255,255,255,.2),transparent);filter:blur(10px)}
-  .heroBg .vig{inset:0;background:radial-gradient(ellipse at 40% 45%,transparent 45%,rgba(0,0,0,.55))}
-  .heroBg .grain{inset:-50%;opacity:.28;mix-blend-mode:overlay;background-size:180px;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+  /* 1. poster hero: full-screen running photo, darkened on the left where the logo sits */
+  .heroP{position:relative;min-height:100vh;min-height:100svh;color:#fff;overflow:hidden;display:flex;flex-direction:column;background:#090c0f;isolation:isolate}
+  .heroPhoto{position:absolute;inset:0;z-index:-1;background:
+    linear-gradient(90deg,rgba(8,11,14,.9) 0%,rgba(8,11,14,.72) 34%,rgba(8,11,14,.25) 62%,rgba(8,11,14,.05) 100%),
+    linear-gradient(0deg,#090c0f 0%,rgba(9,12,15,.7) 12%,transparent 34%),   /* fades into the same colour the next photo starts with */
+    url("assets/photo-run-shoes.jpg") 62% 50%/cover no-repeat}
+  .navLogo{display:block;line-height:0} .navLogo img{height:22px;width:auto}
+  /* logo block centred vertically in the poster */
+  .heroPoster{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;max-width:1280px;width:100%;margin:0 auto;padding:0 40px 70px}
+  .heroLogo{margin:0;line-height:0} .heroLogo img{width:min(560px,62vw);height:auto;filter:drop-shadow(0 6px 30px rgba(0,0,0,.45))}
+  .heroTag{font-size:clamp(22px,2.6vw,34px);font-weight:800;letter-spacing:.06em;margin:30px 0 10px;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+  .heroSub{font-size:14.5px;letter-spacing:.08em;color:rgba(255,255,255,.72);margin:0 0 34px}
+  .scrollCue{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;color:rgba(255,255,255,.7);text-decoration:none;font-size:11.5px;letter-spacing:.2em}
+  .scrollCue i{width:1px;height:34px;background:linear-gradient(rgba(255,255,255,.8),transparent);animation:cue 1.8s ease-in-out infinite}
+  .scrollCue:hover{color:#fff}
+  @keyframes cue{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+  @media (prefers-reduced-motion:reduce){.scrollCue i{animation:none}}
+  /* 2. one section on the two-runners photo: title, a small "today" card and the Daan loop in the empty left half,
+     the four headline numbers along the darkened bottom; the runners stay visible on the right */
+  .todayBand{position:relative;color:#fff;isolation:isolate;background:#090c0f;padding:110px 0 64px;min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+  .todayBand .bandIn{flex:1;display:flex;flex-direction:column}
+  .todayPhoto{position:absolute;inset:0;z-index:-1;background:
+    linear-gradient(180deg,#090c0f 0%,rgba(9,12,15,.7) 12%,transparent 34%),   /* starts in the colour the poster ends with: no visible join */
+    linear-gradient(0deg,rgba(10,14,17,.92) 0%,rgba(10,14,17,.4) 26%,transparent 45%),
+    linear-gradient(90deg,rgba(10,14,17,.86) 0%,rgba(10,14,17,.6) 42%,rgba(10,14,17,.08) 72%),
+    url("assets/photo-run-pair.jpg") 28% 40%/cover no-repeat}   /* low x keeps the runners near the right edge on narrower screens */
+  .bandIn{max-width:1280px;width:100%;margin:0 auto;padding:0 40px}
+  .todayCol{max-width:620px}
+  .bandTitle{font-size:clamp(26px,3vw,40px);font-weight:800;letter-spacing:.03em;margin:0 0 26px;line-height:1.25}
+  /* the title straddles the seam between the two photos: the bridge from the poster into this section */
+  .todayBand .bandTitle{margin:0 0 32px;text-shadow:0 2px 20px rgba(0,0,0,.6)}
+  .todayBand .kicker{margin-bottom:10px}
+  /* the "today" card, smaller than before */
+  .todayBand .advice{color:var(--ink)}   /* the band text is white; the card stays dark-on-white */
+  .advice.compact{gap:14px;padding:14px 16px;border-radius:18px}
+  .advice.compact .badge{width:54px;height:54px;border-radius:14px} .advice.compact .badge b{font-size:21px}
+  .advice.compact h3{font-size:14.5px;margin-bottom:2px} .advice.compact p{font-size:12.5px;line-height:1.6}
+  .advice.compact .note{font-size:11px}
+  .advice.compact button{padding:10px 16px;font-size:12.5px}
+  /* the Daan loop next to its three numbers */
+  /* the Daan loop gets the room freed by moving the title up */
+  .loopBlock{display:grid;grid-template-columns:220px minmax(0,1fr);gap:36px;align-items:center;margin-top:64px}
+  .loopBlock .heroRoute svg{width:220px} .loopBlock .heroRoute svg text{display:none}   /* START would be ~6 px at this size */
+  .loopTitle{font-size:21px;font-weight:800;margin:0 0 14px;letter-spacing:.02em}
+  .todayBand .heroStats{margin-top:auto}
+  .todayCol{margin-bottom:64px}
   .introNav{display:flex;justify-content:space-between;align-items:center;height:76px;padding:0 40px;max-width:1280px;width:100%;margin:0 auto}
   .introNav .brand{color:#fff}
   .navR{display:flex;align-items:center;gap:22px;font-size:13px}
   .navR a{color:rgba(255,255,255,.8);text-decoration:none} .navR a:hover{color:#fff}
   .navCta{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
   .navCta:hover{background:#fff;color:var(--ink)}
-  .heroGrid{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:center;max-width:1280px;width:100%;margin:0 auto;padding:8px 40px 24px}
   .kicker{font-size:12px;letter-spacing:.24em;color:var(--accent);font-weight:800}
-  .heroCopy h1{font-size:clamp(40px,5vw,70px);line-height:1.14;letter-spacing:.02em;font-weight:800;margin:16px 0 20px}
-  .heroCopy p{font-size:15.5px;line-height:1.85;color:rgba(255,255,255,.78);margin:0 0 28px;max-width:31em}
   .cta{display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--ink);border:none;border-radius:999px;padding:15px 28px;font-size:15px;font-weight:800;cursor:pointer;letter-spacing:.04em}
   .cta:hover{background:var(--accent);color:#fff}
-  .feats{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:10px;font-size:13px;color:rgba(255,255,255,.82)}
-  .feats li{display:flex;align-items:center;gap:10px}
-  .feats li::before{content:"";width:18px;height:18px;border-radius:6px;flex:none;border:1.5px solid rgba(255,255,255,.5);
-    background:radial-gradient(circle,var(--accent) 0 3px,transparent 3.5px)}
   .heroRoute{margin:0;position:relative}
   .heroRoute svg{width:100%;height:auto;display:block;overflow:visible}
   .routeStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:6px}
@@ -68,13 +94,10 @@
   .ov .v sup{font-size:12px;font-weight:700;margin-left:3px;top:-1.1em;letter-spacing:.06em}
   .ov .d{font-size:11.5px;color:rgba(255,255,255,.6);margin-top:2px}
   .cap{font-size:11px;color:rgba(255,255,255,.5);margin-top:10px}
-  .heroStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;max-width:1280px;width:100%;margin:0 auto;padding:22px 40px 0;border-top:1px solid rgba(255,255,255,.16)}
+  .heroStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;padding-top:24px;border-top:1px solid rgba(255,255,255,.16)}
   .heroStats .ov .v{font-size:38px}
-  .heroMeta{display:flex;gap:28px;align-items:center;max-width:1280px;width:100%;margin:0 auto;padding:18px 40px 90px;font-size:11px;letter-spacing:.16em;color:rgba(255,255,255,.55);text-transform:uppercase}
-  .heroMeta a{margin-left:auto;color:#fff;text-decoration:none;letter-spacing:.08em}
 
-  /* "today" advice card, floating over the bottom of the hero (Nike-style UV card) */
-  .adviceWrap{max-width:1280px;margin:-64px auto 0;padding:0 40px;position:relative;z-index:2}
+  /* "today" advice card (white card on the dark photo band) */
   .advice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:22px;align-items:center;background:var(--white);border-radius:24px;padding:22px 26px;box-shadow:var(--shadow-lg)}
   .advice .badge{width:72px;height:72px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--num)}
   .advice .badge b{font-size:28px;font-weight:800;line-height:1} .advice .badge span{font-size:10.5px;font-weight:700;letter-spacing:.1em;margin-top:3px}
@@ -131,13 +154,8 @@
   .topbar .brand{font-weight:700;letter-spacing:.04em}
   .brandHome{text-decoration:none;border-radius:12px;padding:6px 10px 6px 6px;margin-left:-6px;transition:background .15s}
   .brandHome:hover{background:var(--mist)} .brandHome:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  /* GTAir logo (pink) with a neon glow: two soft pink shadows (no tight one, so the small counters stay open) + a slow, gentle pulse */
-  .brandLogo{display:block;height:30px;width:auto;
-    filter:drop-shadow(0 0 5px rgba(255,46,147,.38)) drop-shadow(0 0 14px rgba(255,46,147,.22));
-    animation:neonPulse 3.2s ease-in-out infinite}
-  .brandHome:hover .brandLogo{filter:drop-shadow(0 0 1.5px rgba(255,72,165,.9)) drop-shadow(0 0 7px rgba(255,46,147,.6)) drop-shadow(0 0 18px rgba(255,46,147,.35))}
-  @keyframes neonPulse{0%,100%{opacity:1}50%{opacity:.86}}
-  @media (prefers-reduced-motion:reduce){.brandLogo{animation:none}}
+  /* GTAir logo (pink), plain: no glow or pulse */
+  .brandLogo{display:block;height:30px;width:auto}
   .visuallyHidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .topbar .actions{display:flex;gap:8px}
   .ghost{border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer}
@@ -449,13 +467,21 @@
   /* ---------- phone: map + bottom drawer ---------- */
   @media (max-width:760px){
     .introNav{padding:0 20px;height:64px} .navR a{display:none}
-    .heroGrid{grid-template-columns:1fr;gap:20px;padding:8px 20px 20px}
-    .heroCopy h1{font-size:34px}
+    /* poster on a phone: photo shifted to keep the shoes in view, darker from the bottom where the logo sits */
+    .heroPhoto{background:linear-gradient(0deg,#090c0f 0%,rgba(8,11,14,.6) 45%,rgba(8,11,14,.25) 100%),url("assets/photo-run-shoes.jpg") 72% 50%/cover no-repeat}
+    .heroPoster{justify-content:flex-end;padding:0 20px 90px}
+    .heroLogo img{width:82vw}
+    .heroTag{margin-top:22px}
+    .heroSub{font-size:13px}
+    .todayBand{padding:64px 0 56px;min-height:0}
+    .todayPhoto{background:linear-gradient(180deg,#090c0f 0%,transparent 20%),linear-gradient(0deg,rgba(10,14,17,.92) 35%,rgba(10,14,17,.5) 100%),url("assets/photo-run-pair.jpg") 78% 0/cover no-repeat}
+    .bandIn{padding:0 20px}
+    .loopBlock{grid-template-columns:1fr;gap:12px}
+    .loopBlock .heroRoute svg{width:110px}
+    .advice.compact{grid-template-columns:auto minmax(0,1fr)} .advice.compact button{grid-column:1/-1}
     .routeStats .ov .v{font-size:22px}
-    .heroStats{grid-template-columns:repeat(2,minmax(0,1fr));padding:18px 20px 0;gap:16px}
+    .heroStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
     .heroStats .ov .v{font-size:28px}
-    .heroMeta{padding:14px 20px 84px;gap:14px;flex-wrap:wrap} .heroMeta span:nth-child(2){display:none}
-    .adviceWrap{padding:0 16px}
     .advice{grid-template-columns:auto minmax(0,1fr);padding:18px;gap:14px} .advice button{grid-column:1/-1}
     #story{padding:8px 20px 32px}
     .sec{padding-top:64px}
@@ -505,34 +531,42 @@
 
 <!-- ============ narrative intro ============ -->
 <main id="intro">
-  <section class="heroX">
-    <div class="heroBg" aria-hidden="true"><i class="st s1"></i><i class="st s2"></i><i class="st s3"></i><i class="st s4"></i><i class="lines"></i><i class="leak"></i><i class="vig"></i><i class="grain"></i></div>
-    <nav class="introNav"><span class="brand"><i></i>RUN SMART · TAIPEI</span>
-      <span class="navR"><a href="#story">研究故事</a><a href="#sources-sec">資料限制</a><button class="navCta enterMap">進入地圖</button>
+  <!-- 1. poster: running photo, big white logo, one line, one button -->
+  <section class="heroP">
+    <div class="heroPhoto" aria-hidden="true"></div>
+    <nav class="introNav"><span></span>
+      <span class="navR"><a href="#story">研究故事</a><a href="#sources-sec">資料限制</a>
         <span class="langSw dark" role="group" aria-label="Language / 語言"><button data-lang="zh" aria-pressed="true">中</button><button data-lang="en" aria-pressed="false">EN</button></span></span></nav>
-    <div class="heroGrid">
-      <div class="heroCopy">
-        <div class="kicker">臺北・跑者・空氣品質</div>
-        <h1>跑步之前，<br>先看一眼空氣。</h1>
-        <p>跑步時每分鐘吸入的空氣是靜止時的好幾倍。我們把臺北 12 個空品測站一整年（2025/11–2026/10）的逐時資料，和跑者常去的公園、河濱、人行道與樹蔭放在同一張地圖上，讓你挑一個空氣比較乾淨的時段與路線出門。</p>
-        <button class="cta enterMap">進入地圖 <span aria-hidden="true">→</span></button>
-        <ul class="feats">
-          <li>時間軸分色：找出你這裡空氣較好的時段</li>
-          <li>自動規劃路線：避開車多、人潮與夜市</li>
-          <li>人行道、樹蔭、車流，一張地圖看完</li>
-        </ul>
-      </div>
-      <figure class="heroRoute">
-        <svg id="heroRoute" viewBox="0 0 440 330" role="img" aria-label="大安森林公園外圈路線"></svg>
-        <div class="routeStats" id="routeStats"></div>
-        <figcaption class="cap" id="heroRouteCap"></figcaption>
-      </figure>
+    <div class="heroPoster">
+      <h1 class="heroLogo"><img src="assets/gtair-white.png" width="1200" height="266" alt="GTAir"><span class="visuallyHidden">跑者空氣品質地圖</span></h1>
+      <p class="heroTag">跑步之前，先看一眼空氣。</p>
+      <p class="heroSub">臺北 12 個空品測站・一整年逐時資料・跑者路線地圖</p>
+      <button class="cta enterMap">進入地圖 <span aria-hidden="true">→</span></button>
     </div>
-    <div class="heroStats" id="heroStats"></div>
-    <div class="heroMeta"><span>Est. 2026</span><span>25°02′N 121°33′E</span><span>Taipei · 12 stations · 1 year</span><a href="#story">往下看資料 ↓</a></div>
+    <a class="scrollCue" href="#today"><span>往下看</span><i aria-hidden="true"></i></a>
   </section>
 
-  <div class="adviceWrap"><div class="advice" id="advice"></div></div>
+  <!-- 2. one section on the two-runners photo: everything sits in the empty left half, runners stay visible on the right -->
+  <section class="todayBand" id="today">
+    <div class="todayPhoto" aria-hidden="true"></div>
+    <div class="bandIn">
+      <div class="todayCol">
+        <h2 class="bandTitle">出門前，先挑一個時段。</h2>
+        <div class="kicker">今天怎麼跑</div>
+        <div class="advice compact" id="advice"></div>
+        <div class="loopBlock">
+          <figure class="heroRoute"><svg id="heroRoute" viewBox="0 0 440 330" role="img" aria-label="大安森林公園外圈路線"></svg></figure>
+          <div>
+            <div class="kicker">大安森林公園・外圈一圈</div>
+            <h3 class="loopTitle">同一條路，早一點出門差多少？</h3>
+            <div class="routeStats" id="routeStats"></div>
+            <p class="cap" id="heroRouteCap"></p>
+          </div>
+        </div>
+      </div>
+      <div class="heroStats" id="heroStats"></div>
+    </div>
+  </section>
 
   <div id="story">
     <section class="sec">
@@ -587,7 +621,7 @@
       <p>拖動時間軸、在地圖上點選起點與終點，或匯入 GPX。</p>
       <button class="cta enterMap">進入地圖 <span aria-hidden="true">→</span></button>
     </section>
-    <div class="footNote">首頁的背景是程式繪製的動態模糊效果，不是照片。</div>
+    <div class="footNote">首頁攝影照片由專題作者提供。</div>
   </div>
 </main>
 
