@@ -85,3 +85,39 @@
 .runSens { background: rgba(18,19,22,.82); color: #fff; border-radius: 999px; padding: 10px 12px; font-size: 12px; font-weight: 700; backdrop-filter: blur(8px); display: flex; gap: 8px; white-space: nowrap; }
 .runSens:empty { display: none; }
 .runSens i { font-style: normal; } .runSens .ok { color: #7ee2a8; } .runSens .no { color: #ffb4b4; } .runSens .wait { color: #ffe08a; }
+/* 2D / 3D switch (top right) */
+.runTop .runView { margin-left: auto; font-size: 13px; font-weight: 800; letter-spacing: .02em; }
+.okTxt { color: #1f7a47; font-weight: 700; }
+/* while running: a small rounded box at the bottom (tap to unfold the full card) */
+.runCard.compact { padding: 10px 14px 10px; border-radius: 18px; cursor: pointer; }
+.rmHead { display: flex; align-items: baseline; gap: 6px; }
+.rmHead b { font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.rmHead > span:not(.runAir) { font-size: 13px; font-weight: 700; color: var(--ink-3); }
+.rmHead .rmAir { margin-left: auto; font-size: 12.5px; }
+.rmSub { font-size: 12px; color: var(--ink-2); font-weight: 600; margin: 3px 0 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rmGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border-top: 1px solid var(--line); padding-top: 7px; }
+.rmGrid div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rmGrid span { font-size: 10.5px; color: var(--ink-3); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rmGrid b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rmGrid b.slow { color: #d2412f; } .rmGrid b.fast { color: #1f7a47; }
+.rmFold { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 700; color: var(--ink-3); cursor: pointer; }
+/* summary: air along the route, and the full badge gallery (locked badges greyed out) */
+.sumAir { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding-bottom: 4px; }
+.sumAir div { display: flex; flex-direction: column; gap: 2px; }
+.sumAir span { font-size: 11px; color: var(--ink-3); font-weight: 700; }
+.sumAir b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sumAir small { font-size: 10px; color: var(--ink-3); margin-left: 2px; font-weight: 700; }
+.allBadges { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+.allBadges summary { font-size: 13px; font-weight: 800; cursor: pointer; letter-spacing: .04em; }
+.sumSub { font-size: 12px; font-weight: 800; color: var(--ink-2); padding: 10px 0 8px; }
+.badge small { font-size: 9.5px; font-weight: 600; color: var(--ink-3); line-height: 1.3; }
+.badge.locked i { background: #eef0f2 !important; color: #b6bac1 !important; box-shadow: none !important; }
+.badge.locked > span { color: var(--ink-3); }
+.runChip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.runSens, .runTop .runIcon { flex: none; }
+@media (max-width: 760px) { .runChip { padding: 10px 12px; font-size: 12px; } .runSens { padding: 10px 10px; font-size: 11.5px; gap: 6px; } }
+/* target pace slider */
+.runRow.paceRow { border-bottom: none; padding-bottom: 2px; }
+.runRow.paceRow b { color: var(--accent-ink); }
+.paceRange { width: 100%; margin: 4px 0 0; accent-color: var(--accent); height: 28px; cursor: pointer; }
+.paceEnds { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: var(--ink-3); padding-bottom: 6px; }

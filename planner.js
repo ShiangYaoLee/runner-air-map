@@ -248,6 +248,22 @@ function planCtx() {
   const vals = D.stations.map(s => valueAt(s, state.dt, 'AQI', state.hour)[0]).filter(v => v !== null);
   return { dt: state.dt, h: state.hour, se: state.season, key: state.dt + state.hour + state.season, aqiLo: Math.min(...vals), aqiHi: Math.max(...vals) };
 }
+// edge cost for the recommended route. 避開商圈 is weighted on its own (not averaged with the others): an open market street costs SHOP_W x its length
+function prefCost(ctx, keys) {
+  const soft = keys.filter(k => k !== 'shop'), shopOn = keys.includes('shop');
+  return e => { const p = edgeDyn(e, ctx).pen;
+    return e.len * (1 + (soft.length ? 1.5 * soft.reduce((n, k) => n + p[k], 0) / soft.length : 0) + (shopOn ? SHOP_W * p.shop : 0)); };
+}
+// re-routing during a run: from where the runner is to the same finish, with the same conditions; null if no walkable way
+function planPath(from, to) {
+  if (NET.missing) return null;
+  if (!G) buildGraph();
+  const a = snap(from), b = snap(to); if (!a || !b) return null;
+  if (a.v === b.v) return [from, to];
+  const keys = [...PLAN.prefs], p = astar(a.v, b.v, keys.length ? prefCost(planCtx(), keys) : e => e.len);
+  if (!p) return null;
+  const c = pathCoords(p); c.unshift(from); c.push(to); return c;
+}
 function runPlan() {
   const out = document.getElementById('planOut');
   if (NET.missing) { out.innerHTML = `<div class="warn">${L('缺少路網資料（data/walk_net.js），無法自動規劃。', 'The walking network (data/walk_net.js) is missing, so routes cannot be planned.')}</div>`; return; }
@@ -261,10 +277,7 @@ function runPlan() {
     if (a.v === b.v) { out.innerHTML = `<div class="warn">${L('起點和終點太近了，請把終點設遠一點。', 'The start and finish are too close; move the finish further away.')}</div>`; return; }
     const ctx = planCtx(), keys = [...PLAN.prefs];
     const shortest = astar(a.v, b.v, e => e.len);
-    // 避開商圈 is weighted on its own (not averaged with the others): an open market street costs SHOP_W x its length
-    const soft = keys.filter(k => k !== "shop"), shopOn = keys.includes("shop");
-    let rec = keys.length ? astar(a.v, b.v, e => { const p = edgeDyn(e, ctx).pen;
-      return e.len * (1 + (soft.length ? 1.5 * soft.reduce((n, k) => n + p[k], 0) / soft.length : 0) + (shopOn ? SHOP_W * p.shop : 0)); }) : shortest;
+    let rec = keys.length ? astar(a.v, b.v, prefCost(ctx, keys)) : shortest;
     if (!shortest || !rec) { out.innerHTML = `<div class="warn">${L('找不到相連的路徑。', 'No connected path found.')}</div>`; return; }
     PLAN.res = { ctx, keys, snapM: [a.d, b.d], short: { p: shortest, coords: pathCoords(shortest), stats: pathStats(shortest, ctx) },
       rec: { p: rec, coords: pathCoords(rec), stats: pathStats(rec, ctx) }, ms: Math.round(performance.now() - t0) };
@@ -517,7 +530,7 @@ document.getElementById('pickStart').onclick = () => setPick('start');
 document.getElementById('pickEnd').onclick = () => setPick('end');
 document.getElementById('planBtn').onclick = runPlan;
 document.getElementById('planClear').onclick = () => { setEnd(null); document.getElementById('placeQ').value = ''; document.getElementById('planNote').textContent = ''; };
-{
+function wirePlaceQ() {          // a function, so the field can be swapped for a fresh copy (iOS shake-to-undo) and wired again
   const q = document.getElementById('placeQ'), list = document.getElementById('placeList');
   const show = () => { const hits = searchPlaces(q.value);
     list.innerHTML = hits.map((p, i) => `<button data-i="${i}">${p.n}<span class="note">　${LANG === 'en' ? (PLACE_TYPE_EN[p.t] || p.t) : p.t}</span></button>`).join('')
@@ -529,6 +542,7 @@ document.getElementById('planClear').onclick = () => { setEnd(null); document.ge
     q.value = p.n; list.innerHTML = ''; if (!inTaipei(p.c)) { document.getElementById('endInfo').textContent = L(`「${p.n}」不在臺北市範圍內。`, `“${p.n}” is outside Taipei City.`); return; }
     setEnd(p.c, p.n); map.easeTo({ center: p.c, zoom: Math.max(map.getZoom(), 14), duration: 500 }); };
 }
+wirePlaceQ();
 
 // ---- environment around the time-bar subject, for the 2x2 tiles on the map (AQI is filled in by renderNow) ----
 function nearestVd(pt, maxM) { let best = null, bd = maxM; for (const s of V.vds) { const d = dM(pt, [s.lon, s.lat]); if (d < bd) { bd = d; best = s; } } return best; }
