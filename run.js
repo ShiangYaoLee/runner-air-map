@@ -124,9 +124,9 @@
       <div class="runSub">${L('預估時間', 'Estimated time')} <span id="runEst">${clock(R.total / 1000 * targetPace)}</span></div>
       ${paceRow}<div class="runRow"><span>${L('現在起點的空氣', 'Air at the start now')}</span>${air}</div>
       <div class="runNote">${isPhone() ? L('開始後請保持螢幕亮著：鎖定螢幕時瀏覽器會暫停定位。', 'Keep the screen on while running: browsers pause location when the screen locks.')
-        : L('電腦通常沒有 GPS，可以先看 3D 預覽；實際跑步請用手機開啟。', 'Computers usually have no GPS: try the 3D preview, and use your phone to run.')}</div>`;
+        : L('電腦通常沒有 GPS，可以先預覽路線；實際跑步請用手機開啟。', 'Computers usually have no GPS: preview the route, and use your phone to run.')}</div>`;
     if (mode === 'preview' || mode === 'replay') { const G = fly ? fly.G : R, d = fly ? fly.d : 0;
-      return `<div class="runBig"><b>${km(d)}</b><span>/ ${km(G.total)} km</span></div><div class="runSub">${mode === 'replay' ? L('3D 回放這次的跑步', '3D replay of this run') : L('3D 路線預覽', '3D route preview')}</div>
+      return `<div class="runBig"><b>${km(d)}</b><span>/ ${km(G.total)} km</span></div><div class="runSub">${mode === 'replay' ? L('3D 回放這次的跑步', '3D replay of this run') : L('預覽路線', 'Route preview')}</div>
       <div class="runBar"><i style="width:${(d / G.total * 100).toFixed(1)}%"></i></div>`; }
     if (mode === 'summary') return summaryHTML();
     const el = run.elapsed, dist = run.dist, avg = dist > 50 ? el / (dist / 1000) : NaN, cur = run.curPace;
@@ -134,7 +134,7 @@
     const diffTxt = diff === null ? '—' : Math.abs(diff) < 3 ? L('剛好在目標上', 'on target')
       : diff > 0 ? L(`比目標慢 ${clock(diff)}`, `${clock(diff)} behind`) : L(`比目標快 ${clock(-diff)}`, `${clock(-diff)} ahead`);
     const total = (run.base || 0) + R.total, left = Math.max(0, R.total - run.along);
-    const sub = run.previewing ? L('3D 路線預覽中（仍在記錄）', '3D route preview (still recording)') : mode === 'paused' ? L('已暫停', 'Paused')
+    const sub = run.previewing ? L('預覽路線中（仍在記錄）', 'Previewing the route (still recording)') : mode === 'paused' ? L('已暫停', 'Paused')
       : run.toast && Date.now() < run.toast.until ? `<span class="okTxt">${run.toast.txt}</span>`
       : run.offRoute ? `<span class="warnTxt">${L(`偏離路線約 ${Math.round(run.off)} m${run.rerouting ? '，重新規劃中…' : ''}`, `About ${Math.round(run.off)} m off route${run.rerouting ? ', re-planning…' : ''}`)}</span>`
       : L(`剩下 ${km(left)} km`, `${km(left)} km to go`);
@@ -155,12 +155,13 @@
       <div class="runRow"><span>${L(`目標 ${pace(targetPace)}`, `Target ${pace(targetPace)}`)}</span><b class="${diff > 3 ? 'slow' : diff < -3 ? 'fast' : ''}">${diffTxt}</b></div>
       <div class="runRow"><span>${L('此處空氣', 'Air here')}</span>${air}</div>`;
   }
+  const pvName = () => isPhone() ? L('預覽', 'Preview') : L('預覽路線', 'Preview route');   // phone: short label; desktop: full
   function btnsHTML() {
-    if (mode === 'ready') return `<button class="runGhost" id="runPreview">${L('3D 預覽', '3D preview')}</button><button class="runStart" id="runStart">${L('開始', 'START')}</button>`;
+    if (mode === 'ready') return `<button class="runGhost" id="runPreview">${pvName()}</button><button class="runStart" id="runStart">${L('開始', 'START')}</button>`;
     if (mode === 'preview') return `<button class="runGhost wide" id="runStopPreview">${L('停止預覽', 'Stop preview')}</button>`;
     if (mode === 'replay') return `<button class="runGhost wide" id="runStopPreview">${L('停止回放', 'Stop replay')}</button>`;
     if (mode === 'summary') return `${sum && sum.T ? `<button class="runGhost" id="runReplay">${L('3D 回放', '3D replay')}</button>` : ''}<button class="runFinish" id="runDone">${L('關閉', 'Close')}</button>`;
-    const prevBtn = `<button class="runRound" id="runPreview" aria-label="${L('3D 預覽路線', '3D route preview')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.5" r="2.3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="18" cy="5.5" r="2.3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.3 18.5H15a3.6 3.6 0 0 0 0-7.2H9a3.6 3.6 0 0 1 0-7.2h6.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>${L('預覽', 'Preview')}</span></button>`;
+    const prevBtn = `<button class="runRound" id="runPreview" aria-label="${L('預覽路線', 'Preview route')}"><span>${pvName()}</span></button>`;
     if (run && run.previewing) return `<button class="runGhost wide" id="runStopPreview">${L('停止預覽', 'Stop preview')}</button>`;
     if (mode === 'running') return `${prevBtn}<button class="runGhost" id="runPause">${L('暫停', 'Pause')}</button><button class="runFinish" id="runFinish">${L('完成', 'Finish')}</button>`;
     if (mode === 'paused') return `${prevBtn}<button class="runGhost" id="runResume">${L('繼續', 'Resume')}</button><button class="runFinish" id="runFinish">${L('完成', 'Finish')}</button>`;

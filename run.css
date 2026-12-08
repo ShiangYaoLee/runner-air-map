@@ -121,3 +121,7 @@
 .runRow.paceRow b { color: var(--accent-ink); }
 .paceRange { width: 100%; margin: 4px 0 0; accent-color: var(--accent); height: 28px; cursor: pointer; }
 .paceEnds { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: var(--ink-3); padding-bottom: 6px; }
+/* preview button: text only (no icon) */
+.runRound span { font-size: 13px; font-weight: 800; line-height: 1.15; }
+@media (max-width: 760px) { .runRound span { font-size: 15px; } }
+@media (min-width: 761px) { .runBtns .runRound { width: auto; padding: 0 18px; border-radius: 999px; } .runRound span { font-size: 15px; } }
