@@ -93,7 +93,7 @@ const STATIC_EN = {
   '資料來源與檢核': 'Sources and checks',
   // time bar (AQI bar chart)
   '全年': 'Year', '冬': 'Winter', '春': 'Spring', '夏': 'Summer', '秋': 'Autumn', '官方標準': 'Official', '相對比較': 'Relative',
-  '找適合跑步的時段': 'Find a good time to run', '污染物': 'Pollutant', '平日或假日': 'Weekday or weekend', '24 小時空氣品質長條圖，點一根跳到該小時': '24-hour air-quality bars; click one to jump to that hour',
+  '找適合跑步的時段': 'Find a good time to run', '時段': 'Hours', '開始': 'START', '規劃路線 ›': 'Plan a route ›', '污染物': 'Pollutant', '平日或假日': 'Weekday or weekend', '24 小時空氣品質長條圖，點一根跳到該小時': '24-hour air-quality bars; click one to jump to that hour',
   // right card
   '起點・我的位置': 'Start · my location', '尚未設定': 'Not set', '地圖點選': 'Pick on map', '選擇行政區': 'Choose a district',
   '行政區': 'District', '清除': 'Clear', '終點・想跑到哪裡': 'Finish · where to?', '捷運站、公園、路名…': 'MRT station, park, road…',

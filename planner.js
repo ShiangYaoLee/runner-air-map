@@ -355,6 +355,7 @@ function adoptPlan(which) {
   document.getElementById('mySec').open = true;
   document.getElementById('planNote').textContent = L(`已把${which === 'rec' ? '推薦' : '最短'}路線設為我的路線，時間軸改依這條路線找時段。`,
     `The ${which === 'rec' ? 'recommended' : 'shortest'} route is now My route; the time bar now finds hours for this route.`);
+  if (window.RunMode) RunMode.ready(state.route);     // "Run this one" opens the 3D run view (preview / start)
 }
 
 // ---- map layers for the planner and trees ----

@@ -1,0 +1,80 @@
+/* run.css — 3D preview and run mode. Phone: bottom sheet; desktop: floating card on the left. */
+#app.runMode .side, #app.runMode .float, #app.runMode #sheetBar, #app.runMode .tbPeek,
+#app.runMode .locMark, #app.runMode .endMark, #app.runMode .ntutMark { display: none !important; }
+#app.runMode .topbar { transform: translateY(-100%); }
+@media (max-width: 760px) { #app.runMode .topbar { display: none; } }
+
+#runUI { position: absolute; inset: 0; z-index: 11; pointer-events: none; font-family: var(--num), "Noto Sans TC", sans-serif; }
+#runUI[hidden] { display: none; }
+#runUI > * { pointer-events: auto; }
+.runTop { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.runTop > * { pointer-events: auto; }
+.runIcon { width: 42px; height: 42px; border-radius: 50%; border: none; background: rgba(255,255,255,.94); box-shadow: var(--shadow); font-size: 16px; cursor: pointer; color: var(--ink); }
+.runChip { background: rgba(18,19,22,.82); color: #fff; border-radius: 999px; padding: 10px 16px; font-size: 13px; font-weight: 700; backdrop-filter: blur(8px); }
+
+.runCard { position: absolute; left: 14px; bottom: 96px; width: 340px; background: rgba(255,255,255,.96); border-radius: 22px; padding: 18px 20px 12px;
+  box-shadow: 0 18px 50px rgba(16,18,24,.22); backdrop-filter: blur(10px); color: var(--ink); }
+.runBig { display: flex; align-items: baseline; gap: 8px; }
+.runBig b { font-size: 52px; font-weight: 800; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.runBig span { font-size: 15px; font-weight: 700; color: var(--ink-3); }
+.runSub { font-size: 13px; color: var(--ink-2); margin: 6px 0 10px; font-weight: 600; }
+.runRow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.runRow > span:first-child { color: var(--ink-2); }
+.runRow b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.runRow b.slow { color: #d2412f; } .runRow b.fast { color: #1f7a47; }
+.runAir { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.runAir i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.paceSet { display: inline-flex; align-items: center; gap: 8px; }
+.paceSet button { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; font-size: 16px; font-weight: 700; cursor: pointer; color: var(--ink); }
+.paceSet b { min-width: 52px; text-align: center; }
+.runNote { font-size: 11.5px; color: var(--ink-3); line-height: 1.6; padding: 8px 0 2px; border-top: 1px solid var(--line); }
+.runBar { height: 6px; border-radius: 3px; background: var(--mist); overflow: hidden; margin: 4px 0 8px; }
+.runBar i { display: block; height: 100%; background: var(--accent); box-shadow: 0 0 10px rgba(255,46,147,.6); }
+.warnTxt { color: #d2412f; font-weight: 700; }
+
+.runBtns { position: absolute; left: 14px; bottom: 22px; width: 340px; display: flex; gap: 10px; }
+.runBtns button { border: none; border-radius: 999px; font-size: 16px; font-weight: 800; cursor: pointer; height: 58px; letter-spacing: .04em; }
+.runGhost { flex: 1; background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+.runStart, .runFinish { flex: 1.6; background: var(--accent); color: #fff; box-shadow: 0 10px 26px rgba(255,46,147,.45); }
+.runStart:hover, .runFinish:hover { background: #ff4aa3; }
+.runBtns .wide { flex: 1; }
+
+/* runner: pink neon dot with a heading arrow, laid flat on the map */
+.runDot { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 3px solid #fff;
+  box-shadow: 0 0 0 7px rgba(255,46,147,.22), 0 0 22px 8px rgba(255,46,147,.55); position: relative; }
+.runDot i { position: absolute; left: 50%; top: -15px; transform: translateX(-50%); width: 0; height: 0;
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 11px solid var(--accent); filter: drop-shadow(0 0 4px rgba(255,46,147,.8)); }
+
+@media (max-width: 760px) {
+  .runCard { left: 10px; right: 10px; width: auto; bottom: 86px; padding: 16px 18px 10px; border-radius: 22px; }
+  .runBig b { font-size: 46px; }
+  .runBtns { left: 10px; right: 10px; width: auto; bottom: 16px; }
+  .runBtns button { height: 60px; font-size: 17px; }
+}
+
+/* keep the map credits visible but out of the buttons' way: move the bottom map controls to the top in run mode */
+#app.runMode .maplibregl-ctrl-bottom-left, #app.runMode .maplibregl-ctrl-bottom-right { top: 64px !important; bottom: auto !important; }
+#app.runMode .maplibregl-ctrl-bottom-left { left: 8px !important; }
+
+/* ---------- summary after the run (Strava-like: big distance, stats grid, splits, badges) ---------- */
+.runCard { max-height: calc(100% - 190px); overflow-y: auto; scrollbar-width: thin; }
+.sumGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; padding: 12px 0 14px; border-top: 1px solid var(--line); }
+.sumGrid div { display: flex; flex-direction: column; gap: 2px; }
+.sumGrid span { font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+.sumGrid b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sumTitle { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 800; padding: 12px 0 8px; border-top: 1px solid var(--line); letter-spacing: .04em; }
+.sumTitle small { font-size: 11.5px; color: var(--ink-3); font-weight: 600; letter-spacing: 0; }
+.splits { display: grid; gap: 6px; padding-bottom: 12px; }
+.split { display: grid; grid-template-columns: 62px minmax(0, 1fr) 54px; gap: 10px; align-items: center; font-size: 12.5px; }
+.split span { color: var(--ink-2); font-weight: 600; }
+.split i { display: block; height: 12px; border-radius: 6px; background: #d9dbe1; }
+.split b { text-align: right; font-variant-numeric: tabular-nums; }
+.split.best i { background: var(--accent); box-shadow: 0 0 10px rgba(255,46,147,.55); }
+.split.best b { color: var(--accent-ink); }
+.badges { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; }
+.badge { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 74px; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--ink-2); }
+.badge i { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 800; font-size: 15px;
+  background: var(--ink); color: #fff; border: 3px solid #fff; box-shadow: 0 0 0 1.5px var(--line); }
+.badge.new i { background: var(--accent); box-shadow: 0 0 0 1.5px var(--accent), 0 0 16px 4px rgba(255,46,147,.45); }
+.badge em { position: absolute; top: -4px; right: 4px; font-style: normal; font-size: 9.5px; background: var(--ink); color: #fff; border-radius: 999px; padding: 1px 5px; letter-spacing: .06em; }
+@media (max-width: 760px) { .runCard { max-height: 62vh; } }

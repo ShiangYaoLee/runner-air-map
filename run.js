@@ -1,0 +1,361 @@
+// run.js — 3D view, fly-through preview and run mode (GPS follow, live stats, target pace).
+// Phase 1 of the run features; the summary page, badges and 3D replay come next.
+// Everything stays on this device: GPS points are kept in memory only.
+(() => {
+  const PINK = '#ff2e93';
+  const PACE_KEY = 'runner-air-pace';
+  const OFF_ROUTE_M = 40;           // farther than this from the route = "off route"
+  const PITCH = 62, ZOOM = 17;
+  const isPhone = () => matchMedia('(max-width:760px)').matches;
+  const fc = f => ({ type: 'FeatureCollection', features: f });
+  const line = c => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: c }, properties: {} });
+
+  // ---------- geometry along the route ----------
+  const toRad = Math.PI / 180;
+  const bearing = (a, b) => { const y = Math.sin((b[0] - a[0]) * toRad) * Math.cos(b[1] * toRad),
+    x = Math.cos(a[1] * toRad) * Math.sin(b[1] * toRad) - Math.sin(a[1] * toRad) * Math.cos(b[1] * toRad) * Math.cos((b[0] - a[0]) * toRad);
+    return (Math.atan2(y, x) / toRad + 360) % 360; };
+  const angDiff = (a, b) => ((b - a + 540) % 360) - 180;       // shortest turn from a to b
+  function measure(c) { const cum = [0]; for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + dM(c[i - 1], c[i])); return cum; }
+  function pointAt(R, d) {                                  // point d metres along the route
+    d = Math.max(0, Math.min(R.total, d));
+    let i = 1; while (i < R.cum.length - 1 && R.cum[i] < d) i++;
+    const a = R.c[i - 1], b = R.c[i], seg = R.cum[i] - R.cum[i - 1] || 1, t = (d - R.cum[i - 1]) / seg;
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+  function project(R, p) {                                  // nearest point on the route: distance along it and off it
+    let best = { off: Infinity, along: 0 };
+    for (let i = 1; i < R.c.length; i++) {
+      const a = R.c[i - 1], b = R.c[i], ab = [b[0] - a[0], b[1] - a[1]], l2 = ab[0] * ab[0] + ab[1] * ab[1] || 1e-12;
+      let t = ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / l2; t = Math.max(0, Math.min(1, t));
+      const q = [a[0] + ab[0] * t, a[1] + ab[1] * t], off = dM(p, q);
+      if (off < best.off) best = { off, along: R.cum[i - 1] + (R.cum[i] - R.cum[i - 1]) * t };
+    }
+    return best;
+  }
+  const sliceTo = (R, d) => { const out = [R.c[0]]; for (let i = 1; i < R.c.length && R.cum[i] < d; i++) out.push(R.c[i]); out.push(pointAt(R, d)); return out; };
+
+  // ---------- formatting ----------
+  const two = n => String(Math.floor(n)).padStart(2, '0');
+  const clock = s => s >= 3600 ? `${Math.floor(s / 3600)}:${two(s % 3600 / 60)}:${two(s % 60)}` : `${two(s / 60)}:${two(s % 60)}`;
+  const pace = secPerKm => !isFinite(secPerKm) || secPerKm <= 0 || secPerKm > 1800 ? '—' : `${Math.floor(secPerKm / 60)}'${two(secPerKm % 60)}"`;
+  const km = m => (m / 1000).toFixed(2);
+  let targetPace = 360;                                     // seconds per km (6'00")
+  try { const v = +localStorage.getItem(PACE_KEY); if (v >= 180 && v <= 900) targetPace = v; } catch (e) {}
+
+  // air where the runner is, for "now" in Taipei (not the hour chosen on the time bar)
+  function airHere(p) {
+    const n = taipeiNow(), dt = n.wd === 0 || n.wd === 6 ? 'WE' : 'WD', v = idwAt(p, dt, 'AQI', n.h, seasonOfMonth(n.mo));
+    if (v === null) return null;
+    const i = BREAKS.AQI.filter(x => v >= x).length;
+    return { v, name: AQI_NAMES[i], col: AQI_RAMP[i] };
+  }
+
+  // ---------- map layers: white 3D buildings, pink neon route ----------
+  function ensureLayers() {
+    if (map.getSource('nav-route')) return;
+    // the basemap's own building heights (OpenMapTiles), drawn as plain white blocks
+    map.addLayer({ id: 'bld-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14.5,
+      layout: { visibility: 'none' },
+      paint: { 'fill-extrusion-color': '#ffffff', 'fill-extrusion-opacity': 0.92,
+        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0] } });
+    map.addSource('nav-route', { type: 'geojson', data: fc([]) });
+    map.addSource('nav-done', { type: 'geojson', data: fc([]) });
+    const round = { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' };
+    map.addLayer({ id: 'nav-glow', type: 'line', source: 'nav-route', layout: round, paint: { 'line-color': PINK, 'line-width': 20, 'line-blur': 10, 'line-opacity': 0.55 } });
+    map.addLayer({ id: 'nav-line', type: 'line', source: 'nav-route', layout: round, paint: { 'line-color': PINK, 'line-width': 6 } });
+    map.addLayer({ id: 'nav-done', type: 'line', source: 'nav-done', layout: round, paint: { 'line-color': '#ffffff', 'line-width': 2.5, 'line-opacity': 0.95 } });
+  }
+  const NAV_LAYERS = ['bld-3d', 'nav-glow', 'nav-line', 'nav-done'];
+  let hidden = null;                                        // our 2D layers hidden while in 3D, restored on exit
+  function set3D(on) {
+    ensureLayers();
+    if (on && !hidden) {
+      hidden = map.getStyle().layers.filter(l => l.source && l.source !== 'openmaptiles' && !NAV_LAYERS.includes(l.id))
+        .map(l => [l.id, map.getLayoutProperty(l.id, 'visibility') || 'visible']);
+      hidden.forEach(([id]) => map.setLayoutProperty(id, 'visibility', 'none'));
+      map.setLight({ anchor: 'map', color: '#ffffff', intensity: 0.32, position: [1.2, 200, 35] });
+    } else if (!on && hidden) { hidden.forEach(([id, v]) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', v)); hidden = null; }
+    NAV_LAYERS.forEach(id => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'));
+  }
+
+  // runner: a pink neon dot with a heading arrow, lying on the map
+  let runner = null;
+  function runnerMarker(p, heading) {
+    if (!runner) { const el = document.createElement('div'); el.className = 'runDot'; el.innerHTML = '<i></i>';
+      runner = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(p).addTo(map); }
+    runner.setLngLat(p); if (heading !== undefined) runner.setRotation(heading);
+  }
+
+  // ---------- UI ----------
+  const ui = document.createElement('div');
+  ui.id = 'runUI'; ui.hidden = true;
+  ui.innerHTML = `<div class="runTop"><button class="runIcon" id="runClose"></button><div class="runChip" id="runChip"></div></div>
+    <div class="runCard" id="runCard"></div><div class="runBtns" id="runBtns"></div>`;
+  document.querySelector('#app .mapWrap').appendChild(ui);
+  const $ = id => document.getElementById(id);
+
+  let R = null, mode = null, run = null, wake = null, watchId = null, previewRaf = null, tick = null, camBearing = 0;
+
+  function cardHTML() {
+    const a = run && run.last ? airHere(run.last) : R ? airHere(R.c[0]) : null;
+    const air = a ? `<span class="runAir"><i style="background:${a.col}"></i>AQI ${Math.round(a.v)} ${a.name}</span>` : '—';
+    const paceRow = `<div class="runRow"><span>${L('目標配速', 'Target pace')}</span><span class="paceSet"><button data-p="-15" aria-label="${L('加快', 'Faster')}">−</button><b>${pace(targetPace)}</b><button data-p="15" aria-label="${L('放慢', 'Slower')}">＋</button></span></div>`;
+    if (mode === 'ready') return `<div class="runBig"><b>${km(R.total)}</b><span>km</span></div>
+      <div class="runSub">${L('預估時間', 'Estimated time')} ${clock(R.total / 1000 * targetPace)}</div>
+      ${paceRow}<div class="runRow"><span>${L('現在起點的空氣', 'Air at the start now')}</span>${air}</div>
+      <div class="runNote">${isPhone() ? L('開始後請保持螢幕亮著：鎖定螢幕時瀏覽器會暫停定位。', 'Keep the screen on while running: browsers pause location when the screen locks.')
+        : L('電腦通常沒有 GPS，可以先看 3D 預覽；實際跑步請用手機開啟。', 'Computers usually have no GPS: try the 3D preview, and use your phone to run.')}</div>`;
+    if (mode === 'preview' || mode === 'replay') { const G = fly ? fly.G : R, d = fly ? fly.d : 0;
+      return `<div class="runBig"><b>${km(d)}</b><span>/ ${km(G.total)} km</span></div><div class="runSub">${mode === 'replay' ? L('3D 回放這次的跑步', '3D replay of this run') : L('3D 路線預覽', '3D route preview')}</div>
+      <div class="runBar"><i style="width:${(d / G.total * 100).toFixed(1)}%"></i></div>`; }
+    if (mode === 'summary') return summaryHTML();
+    const el = run.elapsed, dist = run.dist, avg = dist > 50 ? el / (dist / 1000) : NaN, cur = run.curPace;
+    const diff = dist > 50 ? Math.round(el - dist / 1000 * targetPace) : null;
+    const diffTxt = diff === null ? '—' : Math.abs(diff) < 3 ? L('剛好在目標上', 'on target')
+      : diff > 0 ? L(`比目標慢 ${clock(diff)}`, `${clock(diff)} behind`) : L(`比目標快 ${clock(-diff)}`, `${clock(-diff)} ahead`);
+    return `<div class="runBig"><b>${km(dist)}</b><span>/ ${km(R.total)} km</span></div>
+      <div class="runSub">${mode === 'paused' ? L('已暫停', 'Paused') : run.offRoute ? `<span class="warnTxt">${L(`偏離路線約 ${Math.round(run.off)} m`, `About ${Math.round(run.off)} m off route`)}</span>`
+        : L(`剩下 ${km(Math.max(0, R.total - run.along))} km`, `${km(Math.max(0, R.total - run.along))} km to go`)}</div>
+      <div class="runRow"><span>${L('時間', 'Time')}</span><b>${clock(el)}</b></div>
+      <div class="runRow"><span>${L('目前配速', 'Current pace')}</span><b>${pace(cur)}</b></div>
+      <div class="runRow"><span>${L('平均配速', 'Average pace')}</span><b>${pace(avg)}</b></div>
+      <div class="runRow"><span>${L(`目標 ${pace(targetPace)}`, `Target ${pace(targetPace)}`)}</span><b class="${diff > 3 ? 'slow' : diff < -3 ? 'fast' : ''}">${diffTxt}</b></div>
+      <div class="runRow"><span>${L('此處空氣', 'Air here')}</span>${air}</div>`;
+  }
+  function btnsHTML() {
+    if (mode === 'ready') return `<button class="runGhost" id="runPreview">${L('3D 預覽', '3D preview')}</button><button class="runStart" id="runStart">${L('開始', 'START')}</button>`;
+    if (mode === 'preview') return `<button class="runGhost wide" id="runStopPreview">${L('停止預覽', 'Stop preview')}</button>`;
+    if (mode === 'replay') return `<button class="runGhost wide" id="runStopPreview">${L('停止回放', 'Stop replay')}</button>`;
+    if (mode === 'summary') return `${sum && sum.T ? `<button class="runGhost" id="runReplay">${L('3D 回放', '3D replay')}</button>` : ''}<button class="runFinish" id="runDone">${L('關閉', 'Close')}</button>`;
+    if (mode === 'running') return `<button class="runGhost" id="runPause">${L('暫停', 'Pause')}</button><button class="runFinish" id="runFinish">${L('完成', 'Finish')}</button>`;
+    if (mode === 'paused') return `<button class="runGhost" id="runResume">${L('繼續', 'Resume')}</button><button class="runFinish" id="runFinish">${L('完成', 'Finish')}</button>`;
+    return `<button class="runFinish wide" id="runDone">${L('關閉', 'Close')}</button>`;
+  }
+  function render() {
+    if (!R) return;
+    $('runCard').innerHTML = cardHTML(); $('runBtns').innerHTML = btnsHTML();
+    $('runClose').textContent = '✕'; $('runClose').setAttribute('aria-label', L('離開跑步模式', 'Leave run mode'));
+    const n = taipeiNow();
+    $('runChip').textContent = `${DT(n.wd === 0 || n.wd === 6 ? 'WE' : 'WD')}・${hh(n.h)}・${SE(seasonOfMonth(n.mo)).split(/（| \(/)[0]}`;
+  }
+  // only the numbers change while running: update text without rebuilding the buttons
+  function renderLive() { $('runCard').innerHTML = cardHTML(); }
+
+  ui.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.p) { targetPace = Math.max(180, Math.min(900, targetPace + +b.dataset.p)); try { localStorage.setItem(PACE_KEY, targetPace); } catch (er) {} renderLive(); return; }
+    ({ runClose: exit, runPreview: preview, runStopPreview: () => stopPreview(), runStart: start, runPause: pause, runResume: resume, runFinish: finish, runDone: exit, runReplay: replay })[b.id]?.();
+  });
+
+  // ---------- camera ----------
+  const pad = () => isPhone() ? { top: 60, bottom: Math.round(innerHeight * 0.42), left: 0, right: 0 } : { top: 40, bottom: 120, left: 380, right: 40 };
+  function camTo(p, brg, dur) {
+    camBearing = brg === undefined ? camBearing : camBearing + angDiff(camBearing, brg) * (dur ? 0.35 : 1);
+    map.easeTo({ center: p, bearing: camBearing, pitch: PITCH, zoom: ZOOM, padding: pad(), duration: dur || 0, essential: true });
+  }
+
+  // ---------- modes ----------
+  function ready(coords) {
+    const c = coords.filter(Boolean); if (c.length < 2) return;
+    R = { c, cum: measure(c) }; R.total = R.cum[R.cum.length - 1];
+    if (typeof tour !== 'undefined' && tour) endTour();
+    document.querySelectorAll('.maplibregl-popup').forEach(p => p.remove());
+    appEl.classList.add('runMode'); ui.hidden = false; mode = 'ready'; run = null;
+    set3D(true);
+    map.getSource('nav-route').setData(fc([line(c)])); map.getSource('nav-done').setData(fc([]));
+    camBearing = bearing(c[0], pointAt(R, 80));
+    runnerMarker(c[0], camBearing);
+    map.easeTo({ center: c[0], bearing: camBearing, pitch: PITCH, zoom: 16.4, padding: pad(), duration: 1400, essential: true });
+    render();
+  }
+  function exit() {
+    stopPreview(true); stopTracking();
+    if (runner) { runner.remove(); runner = null; }
+    set3D(false);
+    map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 700 });
+    appEl.classList.remove('runMode'); ui.hidden = true; mode = null; run = null; sum = null; fly = null;
+  }
+
+  // fly along a line, camera behind the runner, looking ahead. Used for the preview (planned route, white "done" line)
+  // and the replay (the track actually run, drawn as a growing pink neon trail).
+  let fly = null;                                           // { G, d, replay }
+  function flyAlong(G, replay, onEnd) {
+    fly = { G, d: 0, replay };
+    const dur = Math.max(9000, Math.min(26000, G.total / 1000 * 7000)), t0 = performance.now();
+    const ease = t => t < 0.08 ? t * t / 0.16 : t > 0.92 ? 1 - (1 - t) * (1 - t) / 0.16 : t - 0.04;   // soft start and stop
+    camBearing = bearing(G.c[0], pointAt(G, 60));
+    if (replay) { map.getSource('nav-route').setData(fc([])); map.getSource('nav-done').setData(fc([])); }
+    const step = now => {
+      const t = Math.min(1, (now - t0) / dur), d = ease(t) * G.total, p = pointAt(G, d), brg = bearing(p, pointAt(G, Math.min(G.total, d + 70)));
+      camBearing += angDiff(camBearing, brg) * 0.06;            // smooth turns
+      map.jumpTo({ center: p, bearing: camBearing, pitch: PITCH, zoom: ZOOM, padding: pad() });
+      runnerMarker(p, brg);
+      map.getSource(replay ? 'nav-route' : 'nav-done').setData(fc([line(sliceTo(G, d))]));
+      fly.d = d; if (Math.round(now / 120) !== Math.round((now - 16) / 120)) renderLive();
+      if (t < 1) previewRaf = requestAnimationFrame(step); else { previewRaf = null; onEnd(); }
+    };
+    if (REDUCED_MOTION) { fly.d = G.total; onEnd(); return; }
+    previewRaf = requestAnimationFrame(step);
+  }
+  function preview() { mode = 'preview'; render(); flyAlong(R, false, () => stopPreview()); }
+  function stopPreview(silent) {
+    if (previewRaf) cancelAnimationFrame(previewRaf); previewRaf = null;
+    if (silent) return;
+    if (mode === 'replay') { mode = 'summary'; showSummaryView(); render(); return; }
+    if (mode !== 'preview') return;
+    mode = 'ready'; fly = null; map.getSource('nav-done').setData(fc([]));
+    runnerMarker(R.c[0], bearing(R.c[0], pointAt(R, 80))); camTo(R.c[0], bearing(R.c[0], pointAt(R, 80)), 900); render();
+  }
+  function replay() { if (!sum || !sum.T) return; mode = 'replay'; render(); flyAlong(sum.T, true, () => stopPreview()); }
+
+  // ---------- running: GPS follow ----------
+  function start() {
+    run = { pts: [], dist: 0, elapsed: 0, along: 0, off: 0, offRoute: false, curPace: NaN, last: null, startedAt: Date.now(), activeFrom: performance.now(), paused: 0, tsOff: 0 };
+    const n = taipeiNow(); run.ctx = { dt: n.wd === 0 || n.wd === 6 ? 'WE' : 'WD', h: n.h, se: seasonOfMonth(n.mo), wd: n.wd };   // "now" at the start
+    mode = 'running'; render(); keepAwake(true);
+    tick = setInterval(() => { if (mode === 'running') { run.elapsed = Math.round((performance.now() - run.activeFrom) / 1000) + run.paused; renderLive(); } }, 1000);
+    if (/[?&]simrun\b/.test(location.search)) return simulate();
+    if (!navigator.geolocation) { $('runChip').textContent = L('這個瀏覽器不支援定位', 'This browser cannot locate you'); return; }
+    watchId = navigator.geolocation.watchPosition(pos => onPos([pos.coords.longitude, pos.coords.latitude], pos.coords.accuracy, pos.timestamp),
+      err => { $('runChip').textContent = err.code === 1 ? L('沒有允許定位，無法記錄跑步', 'Location not allowed: the run cannot be recorded') : L('暫時抓不到 GPS 訊號', 'No GPS signal yet'); },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+  }
+  function onPos(p, acc, rawTs) {
+    if (mode !== 'running' || acc > 60) return;               // ignore very rough fixes
+    // time on the track excludes pauses: after a resume, the gap since the last point is taken out
+    if (run.resumed && run.lastTs !== undefined) { run.tsOff += Math.max(0, rawTs - run.tsOff - run.lastTs - 1000); run.resumed = false; }
+    const ts = rawTs - run.tsOff, prev = run.last;
+    if (prev) {
+      const d = dM(prev, p); if (d < 3) return;                 // standing still: GPS jitter
+      if (d > 80 && ts - run.lastTs < 10000) return;            // jump: bad fix
+      run.dist += d;
+      run.heading = bearing(prev, p);
+    }
+    run.pts.push([p[0], p[1], ts]); run.last = p; run.lastTs = ts;
+    const w = run.pts.filter(q => ts - q[2] <= 30000);          // current pace over the last 30 s
+    if (w.length > 1) { let s = 0; for (let i = 1; i < w.length; i++) s += dM(w[i - 1], w[i]); run.curPace = s > 20 ? (ts - w[0][2]) / 1000 / (s / 1000) : NaN; }
+    const pr = project(R, p); run.along = Math.max(run.along, pr.along); run.off = pr.off; run.offRoute = pr.off > OFF_ROUTE_M;
+    const routeBrg = bearing(pointAt(R, run.along), pointAt(R, run.along + 40));
+    runnerMarker(p, run.heading ?? routeBrg);
+    map.getSource('nav-done').setData(fc([line(run.pts.map(q => [q[0], q[1]]))]));
+    camTo(p, run.offRoute ? run.heading : routeBrg, 900);
+    renderLive();
+  }
+  function stopTracking() {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null;
+    clearInterval(tick); tick = null; clearInterval(run?.sim); keepAwake(false);
+  }
+  function pause() { run.paused = run.elapsed; mode = 'paused'; render(); }
+  function resume() { run.activeFrom = performance.now(); run.resumed = true; mode = 'running'; render(); }
+  function finish() {
+    if (mode === 'running') run.elapsed = Math.round((performance.now() - run.activeFrom) / 1000) + run.paused;
+    stopTracking(); sum = summarize(run); mode = 'summary'; showSummaryView(); render();
+  }
+
+  // ---------- after the run: summary, splits, badges (history and badges stay on this device; no GPS track is saved) ----------
+  const RUNS_KEY = 'runner-air-runs', BADGES_KEY = 'runner-air-badges', MIN_SAVE_M = 100;
+  let sum = null;
+  const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+  const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const dayKey = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date(ms));   // YYYY-MM-DD in Taipei
+  function summarize(r) {
+    const s = { dist: r.dist, time: r.elapsed, startedAt: r.startedAt, ctx: r.ctx, splits: [], T: null };
+    s.avgPace = r.dist > 50 ? r.elapsed / (r.dist / 1000) : NaN;
+    if (r.pts.length > 1) {
+      const c = r.pts.map(q => [q[0], q[1]]); s.T = { c, cum: measure(c) }; s.T.total = s.T.cum[s.T.cum.length - 1];
+      // per-km splits: the time at each full kilometre, interpolated between GPS points; the last partial km kept
+      let prevT = r.pts[0][2], next = 1000;
+      for (let i = 1; i < r.pts.length; i++) {
+        const d0 = s.T.cum[i - 1], d1 = s.T.cum[i], t0 = r.pts[i - 1][2], t1 = r.pts[i][2];
+        while (d1 >= next) { const tk = t0 + (t1 - t0) * (next - d0) / ((d1 - d0) || 1); s.splits.push({ m: 1000, sec: (tk - prevT) / 1000 }); prevT = tk; next += 1000; }
+      }
+      const restM = s.T.total - (next - 1000), restT = (r.pts[r.pts.length - 1][2] - prevT) / 1000;
+      if (restM > 50) s.splits.push({ m: restM, sec: restT });
+      // average AQI along the track at the hour the run started (sampled every ~100 m)
+      const vals = []; for (let d = 0; d <= s.T.total; d += 100) { const v = idwAt(pointAt(s.T, d), r.ctx.dt, 'AQI', r.ctx.h, r.ctx.se); if (v !== null) vals.push(v); }
+      s.aqi = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    }
+    const full = s.splits.filter(x => x.m === 1000); s.best = full.length ? Math.min(...full.map(x => x.sec)) : null;
+    s.saved = r.dist >= MIN_SAVE_M;
+    s.badges = s.saved ? awardBadges(s) : [];
+    return s;
+  }
+  // badge rules (all from this run plus the on-device history)
+  const BADGES = [
+    { id: 'first', icon: '1st', zh: '第一次跑步', en: 'First run', why: ['完成第一次記錄', 'First recorded run'] },
+    { id: 'k5', icon: '5K', zh: '5 公里', en: '5K', why: ['單次跑滿 5 公里', '5 km in one run'] },
+    { id: 'k10', icon: '10K', zh: '10 公里', en: '10K', why: ['單次跑滿 10 公里', '10 km in one run'] },
+    { id: 'early', icon: '晨', zh: '清晨跑者', en: 'Early bird', why: ['05:00–07:59 出發', 'Started 05:00–07:59'] },
+    { id: 'clean', icon: 'AQI', zh: '乾淨空氣', en: 'Clean air', why: ['沿途平均 AQI 50 以下', 'Average AQI 50 or below'] },
+    { id: 'besttime', icon: '★', zh: '挑對時段', en: 'Good timing', why: ['在當天 AQI 最低的 3 個時段出發', 'Started in one of the day\'s 3 lowest-AQI hours'] },
+    { id: 'target', icon: '⏱', zh: '達成目標配速', en: 'On target', why: ['平均配速達到目標', 'Average pace met the target'] },
+    { id: 'pb', icon: 'PB', zh: '個人最佳配速', en: 'Personal best', why: ['1 公里以上的跑步中最快的平均配速', 'Fastest average pace of runs over 1 km'] },
+    { id: 'streak3', icon: '3', zh: '連續三天', en: '3-day streak', why: ['連續三天都有跑', 'Ran three days in a row'] }];
+  function awardBadges(s) {
+    const runs = readJSON(RUNS_KEY, []), owned = readJSON(BADGES_KEY, {}), got = [];
+    const today = dayKey(s.startedAt), day = n => dayKey(s.startedAt - n * 86400000);
+    const days = new Set([...runs.map(x => x.day), today]);
+    const best3 = [...Array(18).keys()].map(i => i + 5).map(h => ({ h, v: cityMean(s.ctx.dt, 'AQI', h, s.ctx.se) })).filter(o => o.v !== null).sort((a, b) => a.v - b.v).slice(0, 3).map(o => o.h);
+    const prevBest = Math.min(...runs.filter(x => x.dist >= 1000 && x.pace > 0).map(x => x.pace));
+    const ok = {
+      first: runs.length === 0, k5: s.dist >= 5000, k10: s.dist >= 10000, early: s.ctx.h >= 5 && s.ctx.h <= 7,
+      clean: s.aqi !== null && s.aqi !== undefined && s.aqi <= 50, besttime: best3.includes(s.ctx.h),
+      target: s.dist >= 1000 && s.avgPace <= targetPace + 5, pb: s.dist >= 1000 && isFinite(prevBest) && s.avgPace < prevBest,
+      streak3: days.has(day(1)) && days.has(day(2)) };
+    for (const b of BADGES) if (ok[b.id]) got.push({ id: b.id, isNew: b.id === 'pb' || !owned[b.id] });
+    got.forEach(g => { if (!owned[g.id]) owned[g.id] = today; });
+    runs.push({ day: today, at: s.startedAt, dist: Math.round(s.dist), time: s.time, pace: Math.round(s.avgPace) || 0, aqi: s.aqi ? Math.round(s.aqi) : null, h: s.ctx.h });
+    writeJSON(RUNS_KEY, runs.slice(-200)); writeJSON(BADGES_KEY, owned);
+    return got;
+  }
+  function summaryHTML() {
+    const s = sum, owned = readJSON(BADGES_KEY, {}), when = new Intl.DateTimeFormat(L('zh-TW', 'en-GB'), { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(s.startedAt));
+    const diff = s.dist > 50 ? Math.round(s.time - s.dist / 1000 * targetPace) : null;
+    const cell = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+    const full = s.splits.filter(x => x.m === 1000), slow = Math.max(...s.splits.map(x => x.sec / (x.m / 1000)), 1);
+    const splits = s.splits.length ? s.splits.map((x, i) => { const p = x.sec / (x.m / 1000), best = x.m === 1000 && x.sec === s.best && full.length > 1;
+      return `<div class="split${best ? ' best' : ''}"><span>${x.m === 1000 ? `${i + 1} km` : `${(x.m / 1000).toFixed(2)} km`}</span><i style="width:${Math.max(8, p / slow * 100).toFixed(0)}%"></i><b>${pace(p)}</b></div>`; }).join('')
+      : `<div class="runNote">${L('距離不到 1 公里，沒有分段。', 'Under 1 km: no splits.')}</div>`;
+    const earned = s.badges.map(g => { const b = BADGES.find(x => x.id === g.id);
+      return `<div class="badge${g.isNew ? ' new' : ''}" title="${L(...b.why)}"><i>${b.icon}</i><span>${L(b.zh, b.en)}</span>${g.isNew ? '<em>NEW</em>' : ''}</div>`; }).join('');
+    return `<div class="sumHead"><div class="runBig"><b>${km(s.dist)}</b><span>km</span></div><div class="runSub">${L('跑步完成', 'Run complete')}・${when}</div></div>
+      <div class="sumGrid">${cell(L('時間', 'Time'), clock(s.time))}${cell(L('平均配速', 'Avg pace'), pace(s.avgPace))}${cell(L('最快一公里', 'Fastest km'), s.best ? pace(s.best) : '—')}
+        ${cell(L('沿途平均 AQI', 'Avg AQI on route'), s.aqi ? Math.round(s.aqi) : '—')}${cell(L('出發時段', 'Start hour'), hh(s.ctx.h))}
+        ${cell(L('與目標配速', 'vs target'), diff === null ? '—' : diff > 0 ? L(`慢 ${clock(diff)}`, `${clock(diff)} slow`) : L(`快 ${clock(-diff)}`, `${clock(-diff)} fast`))}</div>
+      <div class="sumTitle">${L('分段配速', 'Splits')}</div><div class="splits">${splits}</div>
+      <div class="sumTitle">${L('成就', 'Badges')}<small>${L(`已解鎖 ${Object.keys(owned).length}／${BADGES.length}`, `${Object.keys(owned).length} of ${BADGES.length} unlocked`)}</small></div>
+      <div class="badges">${earned || `<div class="runNote">${s.saved ? L('這次沒有新成就，繼續加油！', 'No badges this time — keep going!') : L(`距離不到 ${MIN_SAVE_M} m，這次不列入紀錄。`, `Under ${MIN_SAVE_M} m: not saved.`)}</div>`}</div>
+      <div class="runNote">${L('紀錄與成就只存在這台裝置的瀏覽器裡；跑步軌跡不保存。', 'History and badges stay in this browser only; the GPS track is not kept.')}</div>`;
+  }
+  // the whole track, seen from above at an angle
+  function showSummaryView() {
+    if (!sum || !sum.T) return;
+    map.getSource('nav-route').setData(fc([line(sum.T.c)])); map.getSource('nav-done').setData(fc([]));
+    const b = new maplibregl.LngLatBounds(); sum.T.c.forEach(p => b.extend(p));
+    // the run view leaves a large map padding; clear it first, or the fit has no room and returns nothing
+    map.jumpTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const pd = isPhone() ? { top: 110, bottom: Math.round(innerHeight * 0.58), left: 30, right: 30 } : { top: 80, bottom: 80, left: 420, right: 60 };
+    const cam = map.cameraForBounds(b, { padding: pd, bearing: map.getBearing() });
+    if (cam) map.easeTo({ center: cam.center, zoom: Math.max(12, (cam.zoom ?? 15) - 0.4), pitch: 45, bearing: map.getBearing(), padding: pd, duration: 1200 });   // same padding: the route sits in the strip above the card
+    const end = sum.T.c[sum.T.c.length - 1]; runnerMarker(end);
+  }
+
+  // keep the screen on while running (Screen Wake Lock API, where the browser supports it)
+  async function keepAwake(on) {
+    try { if (on && 'wakeLock' in navigator) { wake = await navigator.wakeLock.request('screen'); } else if (!on && wake) { await wake.release(); wake = null; } } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'running' && !wake) keepAwake(true); });
+
+  // test / demo only (?simrun in the address): runs along the route at about 3 m/s, ten times faster than real time
+  function simulate() {
+    let d = 0; const t0 = Date.now();
+    run.sim = setInterval(() => { if (mode !== 'running') return; d = Math.min(R.total, d + 30);
+      const p = pointAt(R, d), jitter = [(Math.random() - .5) * 0.00004, (Math.random() - .5) * 0.00004];
+      run.activeFrom -= 9000;                                     // ten seconds of running per real second
+      onPos([p[0] + jitter[0], p[1] + jitter[1]], 8, t0 + (Date.now() - t0) * 10); if (d >= R.total) clearInterval(run.sim); }, 1000);
+  }
+
+  LANG_HOOKS.push(() => { if (mode) render(); });
+  window.RunMode = { ready, exit, get mode() { return mode; } };
+})();
