@@ -51,10 +51,16 @@
   .runBtns { left: 10px; right: 10px; width: auto; bottom: 16px; }
   .runBtns button { height: 60px; font-size: 17px; }
 }
-
-/* keep the map credits visible but out of the buttons' way: move the bottom map controls to the top in run mode */
-#app.runMode .maplibregl-ctrl-bottom-left, #app.runMode .maplibregl-ctrl-bottom-right { top: 64px !important; bottom: auto !important; }
-#app.runMode .maplibregl-ctrl-bottom-left { left: 8px !important; }
+/* map controls in run mode: no zoom buttons (pinch / scroll still zoom); the scale stays top-left; the credits (required by the
+   OpenStreetMap / OpenMapTiles licences, so they cannot be removed) go to the bottom-right corner on desktop, small at the top-right on the phone */
+#app.runMode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { display: none !important; }
+#app.runMode .maplibregl-ctrl-bottom-left { top: 64px !important; bottom: auto !important; left: 8px !important; }
+#app.runMode .maplibregl-ctrl-bottom-right { right: 6px !important; bottom: 4px !important; top: auto !important; left: auto !important; }
+#app.runMode .maplibregl-ctrl-attrib { font-size: 10.5px; opacity: .8; }
+@media (max-width: 760px) {
+  #app.runMode .maplibregl-ctrl-bottom-right { top: 64px !important; bottom: auto !important; }
+  #app.runMode .maplibregl-ctrl-attrib { font-size: 9.5px; }
+}
 
 /* ---------- summary after the run (Strava-like: big distance, stats grid, splits, badges) ---------- */
 .runCard { max-height: calc(100% - 190px); overflow-y: auto; scrollbar-width: thin; }
