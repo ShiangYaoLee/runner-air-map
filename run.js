@@ -90,7 +90,7 @@
   // ---------- UI ----------
   const ui = document.createElement('div');
   ui.id = 'runUI'; ui.hidden = true;
-  ui.innerHTML = `<div class="runTop"><button class="runIcon" id="runClose"></button><div class="runChip" id="runChip"></div></div>
+  ui.innerHTML = `<div class="runTop"><button class="runIcon" id="runClose"></button><div class="runChip" id="runChip"></div><div class="runSens" id="runSens"></div></div>
     <div class="runCard" id="runCard"></div><div class="runBtns" id="runBtns"></div>`;
   document.querySelector('#app .mapWrap').appendChild(ui);
   const $ = id => document.getElementById(id);
@@ -115,7 +115,7 @@
     const diffTxt = diff === null ? '—' : Math.abs(diff) < 3 ? L('剛好在目標上', 'on target')
       : diff > 0 ? L(`比目標慢 ${clock(diff)}`, `${clock(diff)} behind`) : L(`比目標快 ${clock(-diff)}`, `${clock(-diff)} ahead`);
     return `<div class="runBig"><b>${km(dist)}</b><span>/ ${km(R.total)} km</span></div>
-      <div class="runSub">${mode === 'paused' ? L('已暫停', 'Paused') : run.offRoute ? `<span class="warnTxt">${L(`偏離路線約 ${Math.round(run.off)} m`, `About ${Math.round(run.off)} m off route`)}</span>`
+      <div class="runSub">${run.previewing ? L('3D 路線預覽中（仍在記錄）', '3D route preview (still recording)') : mode === 'paused' ? L('已暫停', 'Paused') : run.offRoute ? `<span class="warnTxt">${L(`偏離路線約 ${Math.round(run.off)} m`, `About ${Math.round(run.off)} m off route`)}</span>`
         : L(`剩下 ${km(Math.max(0, R.total - run.along))} km`, `${km(Math.max(0, R.total - run.along))} km to go`)}</div>
       <div class="runRow"><span>${L('時間', 'Time')}</span><b>${clock(el)}</b></div>
       <div class="runRow"><span>${L('目前配速', 'Current pace')}</span><b>${pace(cur)}</b></div>
@@ -128,8 +128,10 @@
     if (mode === 'preview') return `<button class="runGhost wide" id="runStopPreview">${L('停止預覽', 'Stop preview')}</button>`;
     if (mode === 'replay') return `<button class="runGhost wide" id="runStopPreview">${L('停止回放', 'Stop replay')}</button>`;
     if (mode === 'summary') return `${sum && sum.T ? `<button class="runGhost" id="runReplay">${L('3D 回放', '3D replay')}</button>` : ''}<button class="runFinish" id="runDone">${L('關閉', 'Close')}</button>`;
-    if (mode === 'running') return `<button class="runGhost" id="runPause">${L('暫停', 'Pause')}</button><button class="runFinish" id="runFinish">${L('完成', 'Finish')}</button>`;
-    if (mode === 'paused') return `<button class="runGhost" id="runResume">${L('繼續', 'Resume')}</button><button class="runFinish" id="runFinish">${L('完成', 'Finish')}</button>`;
+    const prevBtn = `<button class="runRound" id="runPreview" aria-label="${L('3D 預覽路線', '3D route preview')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.5" r="2.3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="18" cy="5.5" r="2.3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.3 18.5H15a3.6 3.6 0 0 0 0-7.2H9a3.6 3.6 0 0 1 0-7.2h6.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>${L('預覽', 'Preview')}</span></button>`;
+    if (run && run.previewing) return `<button class="runGhost wide" id="runStopPreview">${L('停止預覽', 'Stop preview')}</button>`;
+    if (mode === 'running') return `${prevBtn}<button class="runGhost" id="runPause">${L('暫停', 'Pause')}</button><button class="runFinish" id="runFinish">${L('完成', 'Finish')}</button>`;
+    if (mode === 'paused') return `${prevBtn}<button class="runGhost" id="runResume">${L('繼續', 'Resume')}</button><button class="runFinish" id="runFinish">${L('完成', 'Finish')}</button>`;
     return `<button class="runFinish wide" id="runDone">${L('關閉', 'Close')}</button>`;
   }
   function render() {
@@ -198,9 +200,22 @@
     if (REDUCED_MOTION) { fly.d = G.total; onEnd(); return; }
     previewRaf = requestAnimationFrame(step);
   }
-  function preview() { mode = 'preview'; render(); flyAlong(R, false, () => stopPreview()); }
+  function preview() {
+    if (run && (mode === 'running' || mode === 'paused')) {          // during a run: fly the route, keep recording, then come back to the runner
+      run.previewing = true; render(); flyAlong(R, false, () => stopPreview()); return;
+    }
+    mode = 'preview'; render(); flyAlong(R, false, () => stopPreview());
+  }
   function stopPreview(silent) {
     if (previewRaf) cancelAnimationFrame(previewRaf); previewRaf = null;
+    if (run && run.previewing) {
+      run.previewing = false; fly = null;
+      if (silent) return;
+      map.getSource('nav-route').setData(fc([line(R.c)]));
+      map.getSource('nav-done').setData(fc(run.pts.length > 1 ? [line(run.pts.map(q => [q[0], q[1]]))] : []));
+      const p = run.last || R.c[0], brg = compass ?? bearing(pointAt(R, run.along), pointAt(R, run.along + 40));
+      runnerMarker(p, brg); camTo(p, brg, 900); render(); return;
+    }
     if (silent) return;
     if (mode === 'replay') { mode = 'summary'; showSummaryView(); render(); return; }
     if (mode !== 'preview') return;
@@ -213,12 +228,12 @@
   function start() {
     run = { pts: [], dist: 0, elapsed: 0, along: 0, off: 0, offRoute: false, curPace: NaN, last: null, startedAt: Date.now(), activeFrom: performance.now(), paused: 0, tsOff: 0 };
     const n = taipeiNow(); run.ctx = { dt: n.wd === 0 || n.wd === 6 ? 'WE' : 'WD', h: n.h, se: seasonOfMonth(n.mo), wd: n.wd };   // "now" at the start
-    mode = 'running'; render(); keepAwake(true);
+    mode = 'running'; askCompass(); sens.gps = 'wait'; renderSens(); render(); keepAwake(true);
     tick = setInterval(() => { if (mode === 'running') { run.elapsed = Math.round((performance.now() - run.activeFrom) / 1000) + run.paused; renderLive(); } }, 1000);
-    if (/[?&]simrun\b/.test(location.search)) return simulate();
-    if (!navigator.geolocation) { $('runChip').textContent = L('這個瀏覽器不支援定位', 'This browser cannot locate you'); return; }
-    watchId = navigator.geolocation.watchPosition(pos => onPos([pos.coords.longitude, pos.coords.latitude], pos.coords.accuracy, pos.timestamp),
-      err => { $('runChip').textContent = err.code === 1 ? L('沒有允許定位，無法記錄跑步', 'Location not allowed: the run cannot be recorded') : L('暫時抓不到 GPS 訊號', 'No GPS signal yet'); },
+    if (/[?&]simrun\b/.test(location.search)) { sens.gps = 'ok'; renderSens(); return simulate(); }
+    if (!navigator.geolocation) { sens.gps = 'no'; renderSens(); $('runChip').textContent = L('這個瀏覽器不支援定位', 'This browser cannot locate you'); return; }
+    watchId = navigator.geolocation.watchPosition(pos => { if (sens.gps !== 'ok') { sens.gps = 'ok'; renderSens(); } onPos([pos.coords.longitude, pos.coords.latitude], pos.coords.accuracy, pos.timestamp); },
+      err => { sens.gps = err.code === 1 ? 'no' : 'wait'; renderSens(); $('runChip').textContent = err.code === 1 ? L('沒有允許定位，無法記錄跑步', 'Location not allowed: the run cannot be recorded') : L('暫時抓不到 GPS 訊號', 'No GPS signal yet'); },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
   }
   function onPos(p, acc, rawTs) {
@@ -237,20 +252,63 @@
     if (w.length > 1) { let s = 0; for (let i = 1; i < w.length; i++) s += dM(w[i - 1], w[i]); run.curPace = s > 20 ? (ts - w[0][2]) / 1000 / (s / 1000) : NaN; }
     const pr = project(R, p); run.along = Math.max(run.along, pr.along); run.off = pr.off; run.offRoute = pr.off > OFF_ROUTE_M;
     const routeBrg = bearing(pointAt(R, run.along), pointAt(R, run.along + 40));
-    runnerMarker(p, run.heading ?? routeBrg);
-    map.getSource('nav-done').setData(fc([line(run.pts.map(q => [q[0], q[1]]))]));
-    camTo(p, run.offRoute ? run.heading : routeBrg, 900);
+    if (!run.previewing) {                                     // during a preview the camera belongs to the fly-through
+      const face = compass ?? run.heading ?? routeBrg;          // the way the phone points, when the compass is available
+      runnerMarker(p, face);
+      map.getSource('nav-done').setData(fc([line(run.pts.map(q => [q[0], q[1]]))]));
+      camTo(p, compass ?? (run.offRoute ? run.heading : routeBrg), 900);
+    }
     renderLive();
   }
   function stopTracking() {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null;
-    clearInterval(tick); tick = null; clearInterval(run?.sim); keepAwake(false);
+    clearInterval(tick); tick = null; clearInterval(run?.sim); keepAwake(false); stopCompass(); $('runSens').innerHTML = '';
   }
+
+  // ---------- compass (gyroscope + magnetometer via DeviceOrientation): which way the runner faces ----------
+  // iOS asks for permission, and only inside a tap, so askCompass() is called from START / 出發. Android gives an absolute heading.
+  let compass = null, compassEvt = null, lastTurn = 0;
+  const sens = { gps: null, dir: null };                    // 'wait' | 'ok' | 'no' | 'none'
+  function renderSens() {
+    const t = { ok: '✓', no: '✕', wait: '…', none: '—' }, cls = { ok: 'ok', no: 'no', wait: 'wait', none: 'no' };
+    $('runSens').innerHTML = sens.gps ? `<i class="${cls[sens.gps]}">GPS ${t[sens.gps]}</i><i class="${cls[sens.dir] || 'wait'}">${L('方位', 'Heading')} ${t[sens.dir] || '…'}</i>` : '';
+    $('runSens').title = sens.dir === 'none' ? L('這台裝置沒有方位感測器，朝向改用 GPS 移動方向', 'No compass on this device: heading follows your GPS movement')
+      : sens.dir === 'no' ? L('沒有允許動作與方向權限，朝向改用 GPS 移動方向', 'Motion access not allowed: heading follows your GPS movement') : '';
+  }
+  function onOrient(e) {
+    let h = null;
+    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) h = e.webkitCompassHeading;   // iOS: degrees from north
+    else if ((e.absolute || e.type === 'deviceorientationabsolute') && e.alpha !== null) h = 360 - e.alpha;          // Android
+    if (h === null) return;
+    h = (h + ((screen.orientation && screen.orientation.angle) || window.orientation || 0) + 360) % 360;              // landscape
+    compass = compass === null ? h : (compass + angDiff(compass, h) * 0.25 + 360) % 360;                              // smooth the jitter
+    if (sens.dir !== 'ok') { sens.dir = 'ok'; renderSens(); }
+    const now = performance.now();
+    if (mode !== 'running' && mode !== 'paused' || run?.previewing || now - lastTurn < 250) return;
+    lastTurn = now;
+    const p = run?.last || R.c[0];
+    runnerMarker(p, compass); camTo(p, compass, 250);
+  }
+  function listenCompass() {
+    compassEvt = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    window.addEventListener(compassEvt, onOrient);
+    sens.dir = 'wait'; renderSens();
+    setTimeout(() => { if (sens.dir === 'wait' && compass === null) { sens.dir = 'none'; renderSens(); } }, 3000);   // no events: no sensor
+  }
+  function askCompass() {
+    stopCompass();
+    if (typeof DeviceOrientationEvent === 'undefined') { sens.dir = 'none'; return; }
+    if (typeof DeviceOrientationEvent.requestPermission === 'function')                                             // iOS 13+
+      DeviceOrientationEvent.requestPermission().then(s => { if (s === 'granted') listenCompass(); else { sens.dir = 'no'; renderSens(); } })
+        .catch(() => { sens.dir = 'no'; renderSens(); });
+    else listenCompass();
+  }
+  function stopCompass() { if (compassEvt) window.removeEventListener(compassEvt, onOrient); compassEvt = null; compass = null; sens.gps = null; sens.dir = null; }
   function pause() { run.paused = run.elapsed; mode = 'paused'; render(); }
   function resume() { run.activeFrom = performance.now(); run.resumed = true; mode = 'running'; render(); }
   function finish() {
     if (mode === 'running') run.elapsed = Math.round((performance.now() - run.activeFrom) / 1000) + run.paused;
-    stopTracking(); sum = summarize(run); mode = 'summary'; showSummaryView(); render();
+    stopPreview(true); stopTracking(); sum = summarize(run); mode = 'summary'; showSummaryView(); render();
   }
 
   // ---------- after the run: summary, splits, badges (history and badges stay on this device; no GPS track is saved) ----------

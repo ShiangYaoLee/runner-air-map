@@ -78,3 +78,10 @@
 .badge.new i { background: var(--accent); box-shadow: 0 0 0 1.5px var(--accent), 0 0 16px 4px rgba(255,46,147,.45); }
 .badge em { position: absolute; top: -4px; right: 4px; font-style: normal; font-size: 9.5px; background: var(--ink); color: #fff; border-radius: 999px; padding: 1px 5px; letter-spacing: .06em; }
 @media (max-width: 760px) { .runCard { max-height: 62vh; } }
+/* round "preview the route" button next to pause / finish, and the sensor chip */
+.runBtns .runRound { flex: none; width: 58px; border-radius: 50%; background: #fff; color: var(--ink); box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; letter-spacing: 0; }
+.runRound svg { width: 20px; height: 20px; } .runRound span { font-size: 10.5px; font-weight: 800; }
+@media (max-width:760px) { .runBtns .runRound { width: 60px; } }
+.runSens { background: rgba(18,19,22,.82); color: #fff; border-radius: 999px; padding: 10px 12px; font-size: 12px; font-weight: 700; backdrop-filter: blur(8px); display: flex; gap: 8px; white-space: nowrap; }
+.runSens:empty { display: none; }
+.runSens i { font-style: normal; } .runSens .ok { color: #7ee2a8; } .runSens .no { color: #ffb4b4; } .runSens .wait { color: #ffe08a; }
