@@ -357,5 +357,6 @@
   }
 
   LANG_HOOKS.push(() => { if (mode) render(); });
-  window.RunMode = { ready, exit, get mode() { return mode; } };
+  function go(coords) { ready(coords); if (mode === 'ready') start(); }        // phone 出發: straight into the run
+  window.RunMode = { ready, go, exit, get mode() { return mode; } };
 })();

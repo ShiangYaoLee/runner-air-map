@@ -22,7 +22,7 @@ const PLACE_TYPE_EN = { '捷運': 'MRT', '跑步場地': 'running spot', '公園
 const PLAN = { start: null, end: null, endName: '', prefs: new Set(['air', 'shade', 'walk', 'car']), res: null, sel: 'rec' };
 // keep fitted routes clear of the floating cards (desktop) or the drawer (phone)
 function mapPadding() {
-  if (matchMedia('(max-width:760px)').matches) return { top: 140, bottom: 220, left: 30, right: 30 };
+  if (matchMedia('(max-width:760px)').matches) return { top: (document.getElementById('phoneRoute').offsetHeight || 120) + 24, bottom: 110, left: 30, right: 30 };
   const open = id => !document.getElementById('app').classList.contains(id === 'leftPanel' ? 'leftClosed' : 'rightClosed');
   const tiles = document.getElementById("nowWrap").offsetWidth;     // the 2x2 tiles sit on the map next to the left card
   return { top: 80, bottom: 190, left: (open("leftPanel") ? document.getElementById("leftPanel").offsetWidth + 14 : 0) + tiles + 40,
@@ -344,7 +344,7 @@ function renderPlan() {
   });
   out.querySelectorAll('.use').forEach(btn => btn.onclick = () => adoptPlan(btn.dataset.use));
 }
-function adoptPlan(which) {
+function adoptPlan(which, go) {
   const R = PLAN.res, c = R[which].coords;
   state.route = c.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]);
   const from = state.myLocName || '起點', to = PLAN.endName || '終點';
@@ -355,7 +355,7 @@ function adoptPlan(which) {
   document.getElementById('mySec').open = true;
   document.getElementById('planNote').textContent = L(`已把${which === 'rec' ? '推薦' : '最短'}路線設為我的路線，時間軸改依這條路線找時段。`,
     `The ${which === 'rec' ? 'recommended' : 'shortest'} route is now My route; the time bar now finds hours for this route.`);
-  if (window.RunMode) RunMode.ready(state.route);     // "Run this one" opens the 3D run view (preview / start)
+  if (window.RunMode) go ? RunMode.go(state.route) : RunMode.ready(state.route);   // "Run this one" opens the 3D run view; the phone's 出發 starts at once
 }
 
 // ---- map layers for the planner and trees ----
@@ -420,6 +420,7 @@ function setEnd(pt, name) {
     endMarker.on('dragend', () => { const l = endMarker.getLngLat(); setEnd([l.lng, l.lat], '地圖上的點'); });
   }
   renderEndInfo();
+  if (typeof renderPhoneToday === "function") renderPhoneToday();   // phone: distance, conditions and the automatic plan
 }
 function renderEndInfo() {
   document.getElementById('endInfo').textContent = PLAN.end ? L(`已選：${PLAN.endName}（紅色圖釘可拖曳）`, `Selected: ${PN(PLAN.endName)} (drag the pin to move it)`) : '';

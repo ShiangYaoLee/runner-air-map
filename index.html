@@ -532,37 +532,51 @@
     .phoneOnly{display:flex}
     #topControls,#nowWrap{display:none}                 /* replaced by the today card; pollutant switch moves into the layers drawer */
     #polSegM{margin:6px 0 4px;align-self:flex-start}
-    #phoneToday{top:12px;left:12px;right:12px;align-items:center;gap:12px;border:none;text-align:left;background:var(--white);border-radius:18px;
-      padding:10px 14px 10px 10px;box-shadow:var(--shadow);cursor:pointer;font:inherit;color:var(--ink)}
-    #phoneToday .pb{width:46px;height:46px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;font-family:var(--num)}
-    #phoneToday .pb b{font-size:19px;font-weight:800;line-height:1} #phoneToday .pb span{font-size:9.5px;font-weight:700;letter-spacing:.08em;margin-top:2px}
-    #phoneToday .pt{min-width:0;flex:1} #phoneToday h3{margin:0;font-size:14px;font-weight:800}
-    #phoneToday p{margin:2px 0 0;font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    #phoneToday::after{content:"›";font-size:20px;color:var(--ink-3)}
-    /* dock */
-    #phoneDock{left:0;right:0;bottom:12px;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
-    #phoneDock > *{pointer-events:auto}
-    #phoneDock .dockRow{display:flex}
-    #phoneDock{display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto auto;justify-items:center;align-items:center;padding:0 22px;column-gap:18px;row-gap:8px}
-    .dockSide{grid-row:1;width:58px;height:58px;border-radius:50%;border:none;background:var(--white);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink);cursor:pointer;font:inherit}
-    .dockSide svg{width:22px;height:22px} .dockSide span{font-size:10.5px;font-weight:700}
-    #dockLayers{justify-self:end} #dockTime{justify-self:start}
-    .dockStart{grid-row:1;grid-column:2;width:104px;height:104px;border-radius:50%;border:none;background:var(--accent);color:#fff;cursor:pointer;
-      display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 12px 30px rgba(255,46,147,.45),0 0 0 6px rgba(255,255,255,.85);font:inherit}
-    .dockStart b{font-size:24px;font-weight:800;letter-spacing:.06em;line-height:1.1} .dockStart span{font-size:10.5px;font-weight:700;opacity:.9;margin-top:3px}
-    .dockStart:active{transform:scale(.97)}
-    .dockPlan{grid-row:2;grid-column:1/-1;border:none;background:var(--white);color:var(--ink);border-radius:999px;padding:10px 22px;font:inherit;font-size:14px;font-weight:800;box-shadow:var(--shadow);cursor:pointer}
-    #app:not(.sheetPeek) #phoneDock{display:none}       /* drawer open: the drawer's own tabs take over */
+    /* top: 1 where from (GPS) · 2 where to (+ distance) · 3 conditions · 4 the recommended route; AQI folds into a small square */
+    #phoneRoute{top:10px;left:10px;right:10px;flex-direction:column;gap:8px;background:var(--white);border-radius:18px;padding:10px;box-shadow:var(--shadow);color:var(--ink)}
+    #phoneRoute .prRow{display:flex;gap:8px;align-items:stretch}
+    #prAir{width:54px;flex:none;border:none;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font:inherit;color:var(--ink);font-family:var(--num);padding:0}
+    #prAir b{font-size:19px;font-weight:800;line-height:1} #prAir span{font-size:9px;font-weight:700;letter-spacing:.06em;margin-top:3px}
+    #phoneRoute .prFields{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+    .prField{display:flex;align-items:center;gap:8px;height:38px;border-radius:11px;background:#f3f4f6;padding:0 10px;font:inherit;font-size:14px;color:var(--ink);border:none;text-align:left;width:100%;box-sizing:border-box}
+    button.prField{cursor:pointer}
+    .prField .prTxt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .prField .prTxt.muted{color:var(--ink-3)}
+    .prField input{flex:1;min-width:0;border:none;background:transparent;font:inherit;font-size:16px;color:var(--ink);outline:none;padding:0}
+    .prField input::-webkit-search-cancel-button{display:none}
+    .prField svg{width:18px;height:18px;flex:none;color:var(--accent-ink)}
+    .prDot{width:10px;height:10px;border-radius:50%;flex:none;box-sizing:border-box}
+    .prDot.from{background:#fff;border:3px solid var(--accent)} .prDot.to{background:var(--ink)}
+    .prKm{font-family:var(--num);font-size:12.5px;font-weight:800;color:var(--accent-ink);white-space:nowrap}
+    #prList{display:flex;flex-direction:column;max-height:38vh;overflow:auto}
+    #prList:empty{display:none}
+    #prList button{border:none;background:none;text-align:left;padding:9px 6px;font:inherit;font-size:14px;color:var(--ink);border-top:1px solid #eceef1;cursor:pointer}
+    #prList .note{font-size:12px;color:var(--ink-3)}
+    #prPrefs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px}
+    #prPrefs::-webkit-scrollbar{display:none} #prPrefs[hidden]{display:none}
+    #prPrefs button{flex:none;border:1px solid #e3e5e8;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;color:var(--ink-2);cursor:pointer}
+    #prPrefs button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
+    #prResult{font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;gap:8px;line-height:1.4}
+    #prResult:empty{display:none}
+    #prResult b{color:var(--ink);font-family:var(--num)}
+    #prResult .prMore{margin-left:auto;border:none;background:none;color:var(--accent-ink);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;padding:0;white-space:nowrap}
+    #prResult .warn{color:#b45309}
+    /* dock: three equal round buttons in one capsule */
+    #phoneDock{left:50%;bottom:14px;transform:translateX(-50%);gap:24px;padding:8px 20px;align-items:center;border-radius:999px;background:var(--white);box-shadow:0 8px 26px rgba(16,18,24,.16)}
+    .dockBtn{width:60px;height:60px;border-radius:50%;border:none;background:#f3f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink);cursor:pointer;font:inherit;padding:0}
+    .dockBtn svg{width:22px;height:22px} .dockBtn span{font-size:10.5px;font-weight:800}
+    .dockBtn:active{transform:scale(.95)}
+    .dockBtn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink)}
+    .dockBtn.go{width:72px;height:72px;background:var(--accent);color:#fff;box-shadow:0 6px 18px rgba(255,46,147,.45)}
+    .dockBtn.go svg{width:26px;height:26px} .dockBtn.go span{font-size:12px}
+    .dockBtn.go.off{background:#f6b9d7;box-shadow:none}
+    #app:not(.sheetPeek) #phoneDock,#app:not(.sheetPeek) #phoneRoute{display:none}       /* drawer open: the drawer's own tabs take over */
     #app.sheetPeek #sheetBar{display:none}
     #app:not(.sheetPeek) #timeBar{display:none}
-    /* no time strip on the phone: the 時段 button (or the air card) opens the full time bar above the dock, and closes it again */
+    /* no time strip on the phone: 時段 (or the air square) opens the full time bar above the dock, and closes it again */
     #timeBar.tbMini{display:none !important}
-    #timeBar{bottom:190px}
-    #timeBar.tbMini{padding:8px 12px 8px}
-    #timeBar.tbMini .tbChips,#timeBar.tbMini #play,#timeBar.tbMini #findBest,#timeBar.tbMini .tbToggle,#timeBar.tbMini #hour,#timeBar.tbMini #tbLegend,#timeBar.tbMini .tbAxis{display:none}
-    #timeBar.tbMini .tbTop{gap:8px} #timeBar.tbMini #hourLabel{font-size:16px}
-    #timeBar.tbMini #tbChart{height:36px;margin-top:4px}
-    #app.runMode #phoneToday,#app.runMode #phoneDock{display:none !important}
+    #timeBar{bottom:110px}
+    #app.runMode #phoneRoute,#app.runMode #phoneDock{display:none !important}
   }
 </style>
 </head>
@@ -699,12 +713,22 @@
       <div class="float" id="pickHint" hidden></div>
       <div class="float" id="nowWrap"><div id="nowCard"></div><div id="surfBadge">淡色面＝推估，非實測</div></div>
       <!-- phone only ("ready to run"): today's air card at the top, a dock with a big START at the bottom -->
-      <button class="float phoneOnly" id="phoneToday"></button>
+      <div class="float phoneOnly" id="phoneRoute">
+        <div class="prRow">
+          <button id="prAir"></button>
+          <div class="prFields">
+            <button class="prField" id="prFrom"><i class="prDot from"></i><span class="prTxt" id="prFromTxt"></span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+            <label class="prField"><i class="prDot to"></i><input id="prTo" type="search" enterkeyhint="search" autocomplete="off"><span class="prKm" id="prKm"></span></label>
+          </div>
+        </div>
+        <div id="prList"></div>
+        <div id="prPrefs" role="group"></div>
+        <div id="prResult"></div>
+      </div>
       <div class="float phoneOnly" id="phoneDock">
-        <button class="dockSide" id="dockLayers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5zm-10 9 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>圖層</span></button>
-        <button class="dockStart" id="dockStart"><b>開始</b><span id="dockStartSub"></span></button>
-        <button class="dockSide" id="dockTime"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>時段</span></button>
-        <button class="dockPlan" id="dockPlan">規劃路線 ›</button>
+        <button class="dockBtn" id="dockLayers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5zm-10 9 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>圖層</span></button>
+        <button class="dockBtn go off" id="dockStart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18.5" r="2.3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="18" cy="5.5" r="2.3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.3 18.5H15a3.6 3.6 0 0 0 0-7.2H9a3.6 3.6 0 0 1 0-7.2h6.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>出發</span></button>
+        <button class="dockBtn" id="dockTime"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>時段</span></button>
       </div>
       <div class="float" id="timeBar">
         <button id="tbToggle" class="tbToggle" aria-expanded="true" aria-controls="timeBar" title="收合時間軸"><span aria-hidden="true"></span></button>
@@ -2276,33 +2300,105 @@ document.getElementById('sheetTabs').onclick = e => {
 document.getElementById('sheetHandle').onclick = () => appEl.classList.toggle('sheetPeek');
 if (matchMedia('(max-width:760px)').matches) appEl.classList.add('sheetPeek');   // phone: start with the map, drawer collapsed
 
-// ---- Phone = "ready to run": today card, slim time strip, dock (layers / START / time / plan route) ----
+// ---- Phone = "ready to run": route panel on top, capsule dock (layers / 出發 / hours) ----
 const phoneNow = () => matchMedia('(max-width:760px)').matches;
 if (phoneNow()) tbEl.classList.add('tbMini');              // phone starts with the slim strip (not saved: the desktop choice stays)
 function openDrawer(tab) {
   appEl.dataset.tab = tab; appEl.classList.remove('sheetPeek');
   for (const b of document.querySelectorAll('#sheetTabs button')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
 }
-function renderPhoneToday() {
-  const sub = subject(), vals = [...Array(24).keys()].map(h => sub.series(state.dt, state.pol, h)), v = vals[state.hour], isAqi = state.pol === 'AQI';
-  const idx = v === null ? -1 : BREAKS[state.pol].filter(x => v >= x).length, col = idx < 0 ? '#bdbdbd' : rampFor(state.pol)[idx];
-  const best = vals.map((x, h) => ({ x, h })).filter(o => o.h >= 5 && o.h <= 22 && o.x !== null).sort((a, b) => a.x - b.x).slice(0, 3).map(o => o.h).sort((a, b) => a - b);
-  const pol = POL[state.pol].label.split(' ')[0];
-  document.getElementById('phoneToday').innerHTML = `<span class="pb" style="background:${col}33"><b>${v === null ? '—' : v.toFixed(isAqi ? 0 : 1)}</b><span>${pol}</span></span>
-    <span class="pt"><h3>${hh(state.hour)}・${DT(state.dt)}${isAqi && idx >= 0 ? L(`｜空氣${AQI_NAMES[idx]}`, ` | ${AQI_NAMES[idx]}`) : ''}</h3>
-    <p>${sub.name}・${L(`較好的時段 ${best.map(h => String(h).padStart(2, '0')).join('、')} 時`, `better hours ${best.map(h => hh(h)).join(', ')}`)}</p></span>`;
-  const km = state.route.length > 1 && RA ? RA.total : typeof PLAN !== 'undefined' && PLAN.res ? PLAN.res[PLAN.sel].stats.len / 1000 : null;
-  document.getElementById('dockStartSub').textContent = km ? `${km.toFixed(2)} km` : L('先規劃路線', 'plan a route');
+// Phone steps, all in the top panel: 1 locate (GPS) · 2 type where to (distance shows) · 3 conditions (the route is re-planned
+// at once, distance updates) · 4 the recommended route on the map. The planner runs by itself; 出發 then starts the run directly.
+const $p = id => document.getElementById(id);
+let prAuto = '';                                            // inputs of the last automatic plan, so a failed plan is not retried in a loop
+const planOutHas = sel => !!document.querySelector('#planOut ' + sel);
+function phoneLocate() {
+  const t = $p('prFromTxt'), toMap = () => { if (typeof setPick === 'function' && state.pick !== 'start') setPick('start'); };
+  if (!navigator.geolocation) { t.textContent = L('無法定位，請在地圖上點起點', 'Cannot locate: tap the map to set a start'); return toMap(); }
+  t.textContent = L('定位中…', 'Locating…'); t.classList.add('muted');
+  navigator.geolocation.getCurrentPosition(p => {
+    const pt = [+p.coords.longitude.toFixed(5), +p.coords.latitude.toFixed(5)], acc = Math.round(p.coords.accuracy);
+    if (!inTaipei(pt)) { t.textContent = L('你不在臺北市，請在地圖上點起點', 'Outside Taipei: tap the map to set a start'); return toMap(); }
+    setMyLoc(pt, '我的位置', [`GPS，誤差約 ${acc} m`, `GPS, ±${acc} m`]);
+  }, err => { t.textContent = err.code === 1 ? L('未允許定位，請在地圖上點起點', 'Location not allowed: tap the map') : L('定位失敗，請在地圖上點起點', 'Could not locate: tap the map'); toMap(); },
+  { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
 }
-document.getElementById('phoneToday').onclick = () => setTimeBarMini(!tbEl.classList.contains('tbMini'), true);
+function renderPhoneToday() {
+  // the air, folded into a small square (tap: the time bar)
+  const sub = subject(), v = sub.series(state.dt, state.pol, state.hour), isAqi = state.pol === 'AQI';
+  const idx = v === null ? -1 : BREAKS[state.pol].filter(x => v >= x).length, col = idx < 0 ? '#bdbdbd' : rampFor(state.pol)[idx];
+  const air = $p('prAir'), pol = POL[state.pol].label.split(' ')[0];
+  air.style.background = col + '40';
+  air.innerHTML = `<b>${v === null ? '—' : v.toFixed(isAqi ? 0 : 1)}</b><span>${pol}</span>`;
+  air.setAttribute('aria-label', `${pol} ${v === null ? '—' : v.toFixed(isAqi ? 0 : 1)}${isAqi && idx >= 0 ? ' ' + AQI_NAMES[idx] : ''}・${hh(state.hour)}・${DT(state.dt)}・${sub.name}。${L('點一下打開時間軸', 'Tap to open the time bar')}`);
+  air.title = air.getAttribute('aria-label');
+  // 1 from
+  const ft = $p('prFromTxt');
+  if (ft.textContent !== L('定位中…', 'Locating…') || state.myLoc) { ft.textContent = state.myLoc ? L(`從 ${PN(state.myLocName)}`, `From ${PN(state.myLocName)}`) : L('定位現在位置', 'Locate me'); ft.classList.toggle('muted', !state.myLoc); }
+  if (typeof PLAN === 'undefined') return;                  // planner.js not loaded yet
+  // 2 to (+ distance)
+  const to = $p('prTo'), R = PLAN.res;
+  to.placeholder = L('要跑到哪？', 'Where to?');
+  if (document.activeElement !== to && PLAN.end && !to.value) to.value = PN(PLAN.endName);
+  if (!PLAN.end && document.activeElement !== to) to.value = '';
+  $p('prKm').textContent = R ? `${(R[PLAN.sel].stats.len / 1000).toFixed(2)} km` : state.myLoc && PLAN.end ? L(`直線 ${(dM(state.myLoc, PLAN.end) / 1000).toFixed(1)} km`, `${(dM(state.myLoc, PLAN.end) / 1000).toFixed(1)} km direct`) : '';
+  // 3 conditions
+  $p('prPrefs').innerHTML = PREFS.map(p => `<button data-k="${p.k}" aria-pressed="${PLAN.prefs.has(p.k)}">${p.n}</button>`).join('');
+  $p('prPrefs').hidden = !PLAN.end;
+  // 4 the recommended route
+  const res = $p('prResult'), warn = document.querySelector('#planOut .warn');
+  if (R) {
+    const s = R[PLAN.sel].stats, sh = R.short.stats, same = R.rec.p.path.map(x => x.id).join() === R.short.p.path.map(x => x.id).join();
+    const extra = PLAN.sel === 'rec' && !same ? (s.len - sh.len > 20 ? L(`・比最短多 ${((s.len - sh.len) / 1000).toFixed(2)} km`, ` · ${((s.len - sh.len) / 1000).toFixed(2)} km longer than the shortest`) : L('・距離和最短差不多', ' · about as short as the shortest')) : same ? L('・也是最短路線', ' · also the shortest') : '';
+    res.innerHTML = `<span>${PLAN.sel === 'rec' ? L('推薦路線', 'Recommended') : L('最短路線', 'Shortest')} <b>${(s.len / 1000).toFixed(2)} km</b>${s.aqi === null ? '' : `${L('・', ' · ')}AQI <b>${s.aqi.toFixed(0)}</b>`}${extra}</span><button class="prMore">${L('比較 ›', 'Compare ›')}</button>`;
+  } else if (warn && PLAN.end) res.innerHTML = `<span class="warn">${warn.textContent}</span>`;
+  else if (planOutHas('.note') && PLAN.end) res.innerHTML = `<span>${L('規劃路線中…', 'Planning the route…')}</span>`;
+  else res.innerHTML = '';
+  // 出發 is "ready" once there is a route to run
+  $p('dockStart').classList.toggle('off', !(R || state.route.length > 1));
+  // plan by itself whenever the start, finish, conditions or hour change
+  if (phoneNow() && state.myLoc && PLAN.end) {
+    const key = [state.myLoc, PLAN.end, [...PLAN.prefs].sort(), state.dt, state.hour, state.season].join('|');
+    if (key !== prAuto || (!R && !warn && !planOutHas('.note'))) { prAuto = key; runPlan(); }
+  }
+}
+new MutationObserver(() => { if (phoneNow()) renderPhoneToday(); }).observe(document.getElementById('planOut'), { childList: true, subtree: true });
+$p('prAir').onclick = () => setTimeBarMini(!tbEl.classList.contains('tbMini'), true);
+$p('prFrom').onclick = phoneLocate;
+{
+  const to = $p('prTo'), list = $p('prList');
+  const show = () => {
+    const hits = searchPlaces(to.value);
+    list.innerHTML = hits.map((p, i) => `<button data-i="${i}">${p.n}<span class="note">　${LANG === 'en' ? (PLACE_TYPE_EN[p.t] || p.t) : p.t}</span></button>`).join('')
+      || (to.value.trim() ? `<div class="note" style="padding:8px 6px">${L('找不到，試試捷運站、公園或路名。', 'Nothing found. Try an MRT station, park or road name (in Chinese).')}</div>` : '');
+    list._hits = hits;
+  };
+  to.oninput = show;
+  to.onfocus = () => { if (to.value) { to.select(); show(); } };
+  to.onkeydown = e => { if (e.key === 'Enter' && list._hits && list._hits[0]) list.querySelector('button').click(); };
+  to.onblur = () => setTimeout(() => { list.innerHTML = ''; if (PLAN.end && !to.value) renderPhoneToday(); }, 200);
+  list.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const p = list._hits[+b.dataset.i];
+    list.innerHTML = ''; to.value = p.n; to.blur();
+    if (!inTaipei(p.c)) { $p('prResult').innerHTML = `<span class="warn">${L(`「${p.n}」不在臺北市範圍內。`, `“${p.n}” is outside Taipei City.`)}</span>`; return; }
+    document.getElementById('placeQ').value = p.n;
+    setEnd(p.c, p.n);
+    if (!state.myLoc) phoneLocate();                       // step 1 not done yet: do it now
+  };
+}
+$p('prPrefs').onclick = e => {
+  const k = e.target.dataset.k; if (!k) return;
+  PLAN.prefs.has(k) ? PLAN.prefs.delete(k) : PLAN.prefs.add(k);
+  renderPrefs(); renderPhoneToday();                       // the key changes, so the route is planned again
+};
+$p('prResult').onclick = e => { if (e.target.closest('.prMore')) openDrawer('route'); };
 document.getElementById('dockTime').onclick = () => setTimeBarMini(!tbEl.classList.contains('tbMini'), true);
 document.getElementById('dockLayers').onclick = () => openDrawer('info');
-document.getElementById('dockPlan').onclick = () => openDrawer('route');
 document.getElementById('dockStart').onclick = () => {
-  if (state.route.length > 1) return RunMode.ready(state.route);                         // my route (adopted plan, drawn or GPX)
-  if (typeof PLAN !== 'undefined' && PLAN.res) return adoptPlan(PLAN.sel);                // a plan not adopted yet: adopt it, which opens run mode
-  openDrawer('route');
-  document.getElementById('planNote').textContent = L('先設定起點與終點，按「規劃路線」後就能開始跑。', 'Set a start and a finish and press “Plan route”; then you can start running.');
+  if (typeof PLAN !== 'undefined' && PLAN.res) return adoptPlan(PLAN.sel, true);            // the route on the map: adopt it and start running
+  if (state.route.length > 1) return RunMode.go(state.route);                               // my route (drawn, GPX or adopted earlier)
+  if (!state.myLoc) return phoneLocate();                                                    // otherwise: lead to the missing step
+  $p('prTo').focus();
 };
 document.getElementById('polSegM').onclick = e => { const v = e.target.dataset.v; if (v) { state.pol = v; renderPanel(); refreshMap(); } };
 
@@ -2467,14 +2563,12 @@ const toured = () => { try { return localStorage.getItem(TOUR_KEY) === '1'; } ca
 const isPhone = () => matchMedia('(max-width:760px)').matches;
 function tourSteps() {
   return isPhone() ? [
-    { sel: ['#phoneToday'], where: L('上方', 'Top'), t: L('現在的空氣', 'Air right now'),
-      b: L('這張卡是<b>現在這個時段</b>的空氣，和今天較好的 3 個時段。點一下可以展開完整的時間軸。', 'This card shows the air <b>right now</b> and the day\'s 3 better hours. Tap it to open the full time bar.') },
-    { sel: ['#dockTime'], where: L('右下', 'Bottom right'), t: L('時段', 'Hours'),
-      b: L('按「<b>時段</b>」打開時間軸：每根長條是一個小時的空氣，點一根就換到那個時段；也能切換平日／假日、季節，或「找適合跑步的時段」。再按一次收起。',
-        'Press <b>Hours</b> to open the time bar: each bar is one hour of air, tap one to switch to it; you can also switch weekday / weekend and season, or “Find a good time to run”. Press again to close.') },
-    { sel: ['#phoneDock'], where: L('下方', 'Bottom'), t: L('開始跑步', 'Start running'),
-      b: L('先按「<b>規劃路線</b>」設定終點，再按中間的「<b>開始</b>」：進入 3D 跑步模式，可以先看 3D 預覽，或直接用 GPS 跑。左邊「圖層」可開關人行道、樹蔭、車流。',
-        'Press <b>Plan a route</b> to set a finish, then the big <b>START</b>: 3D run mode, with a 3D preview or a GPS run. <b>Layers</b> on the left turns sidewalks, shade and traffic on or off.') }]
+    { sel: ['#phoneRoute'], where: L('上方', 'Top'), t: L('三步規劃路線', 'Plan in three steps'),
+      b: L('① 按起點那一列<b>定位現在位置</b>　② 輸入<b>要跑到哪</b>，馬上顯示距離　③ 點選條件（空氣較好、樹蔭多…），路線和距離會跟著更新。推薦路線直接畫在地圖上。左邊的小方塊是現在的空氣，點一下打開時間軸。',
+        '① Tap the start row to <b>locate yourself</b> ② type <b>where to</b>; the distance shows at once ③ tap conditions (cleaner air, more shade…) and the route and distance update. The recommended route is drawn on the map. The small square on the left is the air right now; tap it for the time bar.') },
+    { sel: ['#phoneDock'], where: L('下方', 'Bottom'), t: L('出發', 'Go'),
+      b: L('路線出現後，中間的「<b>出發</b>」會亮起，按下就直接開始跑（3D 跟隨＋GPS 記錄）。左邊「圖層」開關人行道、樹蔭、車流；右邊「時段」打開時間軸，換時段後路線會重新規劃。',
+        'Once a route shows, <b>Go</b> in the middle lights up: press it to start running straight away (3D follow + GPS). <b>Layers</b> on the left turns sidewalks, shade and traffic on or off; <b>Hours</b> on the right opens the time bar, and the route is re-planned for the new hour.') }]
   : [
     { sel: ['#leftPanel'], where: L('左側', 'Left'), t: L('圖層與時段', 'Layers & time'),
       b: L('勾選要看的圖層：<b>空氣推估面、人行道、樹蔭、公園、商圈市集、車流、捷運人流</b>。下面還能依空品等級找時段、看 24 小時變化與資料來源。',
