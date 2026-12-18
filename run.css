@@ -131,3 +131,17 @@
 .runRound span { font-size: 13px; font-weight: 800; line-height: 1.15; }
 @media (max-width: 760px) { .runRound span { font-size: 15px; } }
 @media (min-width: 761px) { .runBtns .runRound { width: auto; padding: 0 18px; border-radius: 999px; } .runRound span { font-size: 15px; } }
+/* running card: three big numbers (distance, pace, AQI) */
+.rmBig { display: grid; grid-template-columns: 1.15fr 1fr .9fr; gap: 6px; }
+.rmBig > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rmBig b { font-size: 38px; font-weight: 800; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rmBig span { font-size: 11.5px; font-weight: 700; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
+.rmBig span i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.rmGrid.rm3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 380px) { .rmBig b { font-size: 33px; } }
+/* summary: AQI by hour on this route */
+.hourChart { width: 100%; height: auto; display: block; margin: 2px 0 4px; }
+.hourLegend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--ink-3); font-weight: 700; }
+.hourLegend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
+.hourSay { font-size: 13px; line-height: 1.65; color: var(--ink-2); margin: 8px 0 4px; }
+.hourSay b { color: #c2187a; }

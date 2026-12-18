@@ -141,10 +141,13 @@
     // while running: a small rounded box (tap for the full card with the target-pace setting)
     if (!run.expanded) {
       const dShort = diff === null ? '—' : Math.abs(diff) < 3 ? L('準時', 'on') : diff > 0 ? L(`慢 ${clock(diff)}`, `+${clock(diff)}`) : L(`快 ${clock(-diff)}`, `−${clock(-diff)}`);
-      return `<div class="rmHead"><b>${km(dist)}</b><span>/ ${km(total)} km</span>${a ? `<span class="runAir rmAir"><i style="background:${a.col}"></i>AQI ${Math.round(a.v)}</span>` : ''}</div>
+      // three big numbers — distance, pace, AQI here — then one small line of time / average / target
+      return `<div class="rmBig"><div><b>${km(dist)}</b><span>${L(`公里 / ${km(total)}`, `km / ${km(total)}`)}</span></div>
+          <div><b>${pace(cur)}</b><span>${L('配速 /km', 'Pace /km')}</span></div>
+          <div><b>${a ? Math.round(a.v) : '—'}</b><span>${a ? `<i style="background:${a.col}"></i>AQI ${a.name}` : 'AQI'}</span></div></div>
         <div class="rmSub">${sub}</div>
-        <div class="rmGrid"><div><span>${L('時間', 'Time')}</span><b>${clock(el)}</b></div><div><span>${L('配速', 'Pace')}</span><b>${pace(cur)}</b></div>
-          <div><span>${L('平均', 'Avg')}</span><b>${pace(avg)}</b></div><div><span>${L(`目標 ${pace(targetPace)}`, `Target ${pace(targetPace)}`)}</span><b class="${diff > 3 ? 'slow' : diff < -3 ? 'fast' : ''}">${dShort}</b></div></div>`;
+        <div class="rmGrid rm3"><div><span>${L('時間', 'Time')}</span><b>${clock(el)}</b></div>
+          <div><span>${L('平均配速', 'Avg pace')}</span><b>${pace(avg)}</b></div><div><span>${L(`目標 ${pace(targetPace)}`, `Target ${pace(targetPace)}`)}</span><b class="${diff > 3 ? 'slow' : diff < -3 ? 'fast' : ''}">${dShort}</b></div></div>`;
     }
     return `<div class="runBig"><b>${km(dist)}</b><span>/ ${km(total)} km</span><em class="rmFold">${L('收合 ⌄', 'Fold ⌄')}</em></div>
       <div class="runSub">${sub}</div>
@@ -413,6 +416,13 @@
       s.aqi = mean(aq); s.aqiMax = aq.length ? Math.max(...aq) : null;
       s.no2 = mean(along('NO2')); s.pm25 = mean(along('PM25')); s.o3 = mean(along('O3'));
     }
+    // AQI on this route for every hour of that day type and season (sampled every ~200 m): how the start hour compares
+    const G = s.T && s.T.total > 50 ? s.T : R;
+    if (G) {
+      const pts = []; for (let d = 0; d <= G.total; d += Math.max(200, G.total / 30)) pts.push(pointAt(G, d));
+      s.byHour = [...Array(24).keys()].map(h => { const v = pts.map(p => idwAt(p, r.ctx.dt, 'AQI', h, r.ctx.se)).filter(x => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
+      s.byHourOn = G === s.T ? 'track' : 'route';
+    }
     const full = s.splits.filter(x => x.m === 1000); s.best = full.length ? Math.min(...full.map(x => x.sec)) : null;
     s.saved = r.dist >= MIN_SAVE_M;
     s.badges = s.saved ? awardBadges(s) : [];
@@ -470,6 +480,39 @@
     writeJSON(RUNS_KEY, runs.slice(-200)); writeJSON(BADGES_KEY, owned);
     return got;
   }
+  // bar chart: AQI on this route for each hour (05–23) of the same day type and season; the hour this run started is pink
+  function hourChartHTML(s) {
+    if (!s.byHour) return '';
+    const H0 = 5, hrs = [...Array(19).keys()].map(i => i + H0), vals = hrs.map(h => s.byHour[h]), ok = vals.filter(v => v !== null);
+    if (!ok.length) return '';
+    // the y axis starts just below the lowest hour (labelled), so a few AQI points of difference are visible
+    const W = 320, Hc = 120, top = 18, base = 96, ax = 24, bw = (W - ax) / hrs.length, lo = Math.min(...ok), hi = Math.max(...ok);
+    const min = Math.max(0, Math.floor((lo - Math.max(4, (hi - lo) * 0.6)) / 5) * 5), max = hi + Math.max(2, (hi - lo) * 0.15);
+    const y = v => base - (v - min) / (max - min) * (base - top);
+    const sh = s.ctx.h, mine = s.byHour[sh];
+    const best = hrs.filter(h => s.byHour[h] !== null).reduce((b, h) => s.byHour[h] < s.byHour[b] ? h : b, hrs.find(h => s.byHour[h] !== null));
+    const worst = hrs.filter(h => s.byHour[h] !== null).reduce((b, h) => s.byHour[h] > s.byHour[b] ? h : b, best);
+    const level = v => AQI_RAMP[BREAKS.AQI.filter(x => v >= x).length];
+    const bars = hrs.map((h, i) => { const v = s.byHour[h]; if (v === null) return '';
+      const me = h === sh, x = ax + i * bw + 1.5, w = bw - 3;
+      return `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${(base - y(v)).toFixed(1)}" rx="2.5" fill="${me ? '#ff2e93' : level(v)}" opacity="${me ? 1 : 0.45}"/>`
+        + (me || h === best ? `<text x="${(x + w / 2).toFixed(1)}" y="${(y(v) - 5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${me ? '#c2187a' : '#1f7a47'}">${Math.round(v)}</text>` : ''); }).join('');
+    const ticks = [6, 9, 12, 15, 18, 21].map(h => `<text x="${(ax + (h - H0) * bw + bw / 2).toFixed(1)}" y="${base + 14}" text-anchor="middle" font-size="10" fill="#8a8f98">${String(h).padStart(2, '0')}</text>`).join('');
+    const inChart = sh >= H0;
+    const diff = mine !== null && mine !== undefined && s.byHour[best] !== null ? mine - s.byHour[best] : null;
+    const say = mine === null || mine === undefined ? '' : diff !== null && Math.round(diff) <= 0
+      ? L(`你在 ${hh(sh)} 出發，沿途 AQI 約 <b>${Math.round(mine)}</b>，正是這天最好的時段。`, `You started at ${hh(sh)}: AQI about <b>${Math.round(mine)}</b> on the route — the best hour of the day.`)
+      : L(`你在 ${hh(sh)} 出發，沿途 AQI 約 <b>${Math.round(mine)}</b>；最好的 ${hh(best)} 約 ${Math.round(s.byHour[best])}（低 ${Math.round(diff)}），最差的 ${hh(worst)} 約 ${Math.round(s.byHour[worst])}。`,
+          `You started at ${hh(sh)}: AQI about <b>${Math.round(mine)}</b> on the route; the best hour, ${hh(best)}, is about ${Math.round(s.byHour[best])} (${Math.round(diff)} lower), the worst, ${hh(worst)}, about ${Math.round(s.byHour[worst])}.`);
+    return `<div class="sumTitle">${L('不同時段跑，空氣差多少', 'The air at other hours')}<small>${DT(s.ctx.dt)}・${SE(s.ctx.se).split(/（| \(/)[0]}</small></div>
+      <svg class="hourChart" viewBox="0 0 ${W} ${Hc}" role="img" aria-label="${L('這條路線每小時的平均 AQI', 'Average AQI on this route by hour')}">
+        <line x1="${ax}" x2="${W}" y1="${base}" y2="${base}" stroke="#e3e5e8"/><line x1="${ax}" x2="${W}" y1="${y(hi).toFixed(1)}" y2="${y(hi).toFixed(1)}" stroke="#eef0f2" stroke-dasharray="3 3"/>
+        <text x="${ax - 4}" y="${base + 3}" text-anchor="end" font-size="9.5" fill="#8a8f98">${min}</text><text x="${ax - 4}" y="${(y(hi) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#8a8f98">${Math.round(hi)}</text><text x="0" y="9" font-size="9" font-weight="700" fill="#8a8f98">AQI</text>${bars}${ticks}
+        ${inChart ? '' : `<text x="${W - 4}" y="12" text-anchor="end" font-size="10" fill="#c2187a">${L(`出發 ${hh(sh)}（圖外）`, `start ${hh(sh)} (off chart)`)}</text>`}</svg>
+      <div class="hourLegend"><span><i style="background:#ff2e93"></i>${L('你出發的時段', 'Your start hour')}</span><span><i style="background:#3fae49;opacity:.45"></i>${L('其他時段（顏色＝AQI 等級）', 'Other hours (colour = AQI level)')}</span></div>
+      <p class="hourSay">${say}</p>
+      <div class="runNote">${L(`${s.byHourOn === 'track' ? '依實際軌跡' : '依規劃路線'}取樣，各時段為一年同類日、同季節的小時平均，依距離推估，不是沿線實測。`, `Sampled along ${s.byHourOn === 'track' ? 'your track' : 'the planned route'}; each bar is the hourly mean for the same day type and season over one year, estimated by distance, not measured on the route.`)}</div>`;
+  }
   function summaryHTML() {
     const s = sum, owned = readJSON(BADGES_KEY, {}), when = new Intl.DateTimeFormat(L('zh-TW', 'en-GB'), { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(s.startedAt));
     const diff = s.dist > 50 ? Math.round(s.time - s.dist / 1000 * targetPace) : null;
@@ -485,6 +528,7 @@
         ${cell(L('沿途平均 AQI', 'Avg AQI on route'), s.aqi ? Math.round(s.aqi) : '—')}${cell(L('出發時段', 'Start hour'), hh(s.ctx.h))}
         ${cell(L('與目標配速', 'vs target'), diff === null ? '—' : diff > 0 ? L(`慢 ${clock(diff)}`, `${clock(diff)} slow`) : L(`快 ${clock(-diff)}`, `${clock(-diff)} fast`))}</div>
       <div class="sumTitle">${L('分段配速', 'Splits')}</div><div class="splits">${splits}</div>
+      ${hourChartHTML(s)}
       ${s.aqi ? `<div class="sumTitle">${L('肺部與空氣', 'Lungs & air')}</div>
       <div class="sumAir">${[[L('最高 AQI', 'Max AQI'), s.aqiMax !== null ? Math.round(s.aqiMax) : '—', ''], ['PM2.5', s.pm25 != null ? s.pm25.toFixed(1) : '—', 'μg/m³'], ['NO₂', s.no2 != null ? s.no2.toFixed(1) : '—', 'ppb'], ['O₃', s.o3 != null ? s.o3.toFixed(1) : '—', 'ppb']]
         .map(([k, v, u]) => `<div><span>${k}</span><b>${v}<small>${u}</small></b></div>`).join('')}</div>

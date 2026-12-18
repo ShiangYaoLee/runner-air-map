@@ -68,7 +68,21 @@ const STATIC_EN = {
   '首頁攝影照片由專題作者提供。': 'Home page photos provided by the project author.',
   // poster home page
   '跑步之前，先看一眼空氣。': 'Before you run, check the air.', '臺北 12 個空品測站・一整年逐時資料・跑者路線地圖': '12 Taipei air stations · a year of hourly data · a map for runners',
-  '往下看': 'Scroll', '今天怎麼跑': 'How to run today', '出門前，先挑一個時段。': 'Before you head out, pick an hour.',
+  // home page, round 32
+  '為什麼跑者要在意空氣品質': 'Why runners should care about air quality',
+  '跑步時，呼吸量約為平常的': 'When running, you breathe about ', '8 倍': '8 times as much air',
+  '中等強度運動時，每分鐘通氣量從 8.1 升到 62.8 L/min。': 'At moderate effort, air breathed per minute rises from 8.1 to 62.8 L/min.',
+  '戶外空氣污染與懸浮微粒被列為': 'Outdoor air pollution and particulate matter are ', '第一級致癌物': 'Group 1 carcinogens',
+  '國際癌症研究機構（IARC）的分類。': 'Classified by the International Agency for Research on Cancer (IARC).',
+  '國人跑步時段主要集中在': 'In Taiwan, most people run ', '清晨與傍晚至夜間': 'at dawn and from dusk into the night',
+  '剛好和上下班車潮重疊。': 'The same hours as rush-hour traffic.',
+  '暴露在交通等來源的 NO₂，會': 'Exposure to NO₂ from traffic and other sources can ', '據研究，暴露在交通等來源的 NO₂，將會': 'Research shows that exposure to NO₂ from traffic and other sources ',  '加重呼吸道疾病': 'worsens respiratory disease',
+  '不同時間跑，真的有差嗎？': 'Does the hour you run really matter?',
+  '資料限制': 'Data limitations',
+  '只有 12 個測站，路線上的數值依距離推估，不是現場實測。': 'Only 12 stations: values along a route are estimated by distance, not measured on site.',
+  '數值是一年的逐時平均，不是即時預報。': 'Values are hourly means over one year, not a live forecast.',
+  '這些是暴露的替代指標，不能證明對健康的影響。': 'These are proxies for exposure and cannot prove effects on health.',
+  '往下看': 'Scroll', '今天怎麼跑': 'How to run today', '出門前，先挑一個時段。': 'Before you head out, pick an hour.', '出門挑一個時段。': 'Pick your hour to head out.', '空氣較好': 'cleaner air', '空氣較差': 'dirtier air',
   '大安森林公園・外圈一圈': 'Daan Forest Park · one outer loop', '同一條路，早一點出門差多少？': 'Same route — what does going earlier change?', '跑者空氣品質地圖': 'Runner Air Quality Map',
   // map: top bar, floating controls, time bar
   '回到首頁（研究故事）': 'Back to the home page', '圖層與時段': 'Layers & time', '路線規劃': 'Route planner',
